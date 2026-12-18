@@ -32,6 +32,11 @@
       </div>
 
       <div class="topbar-actions">
+        <div id="coin-wallet" class="coin-wallet" title="Maç kazandıkça coin birikir; azaldığında tıklayıp ücretsiz takviye alabilirsin">
+          <span class="coin-icon">🪙</span>
+          <strong id="coin-balance-text">500</strong>
+          <button id="btn-free-coins" class="coin-plus-btn" title="Ücretsiz +200 Coin Al">+</button>
+        </div>
         <button id="btn-rules" class="ghost-btn" title="Kurallar ve Kısayollar">Kurallar</button>
         <button id="btn-sound" class="ghost-btn" title="Ses Aç/Kapat">🔊 Ses</button>
         <button id="btn-leave" class="danger-ghost-btn hidden" title="Masadan Ayrıl">Çıkış</button>
@@ -217,8 +222,11 @@
             </div>
           </div>
 
-          <!-- Floating Action Notification / Speech Bubbles -->
+          <!-- Floating Action Notification -->
           <div id="table-toast" class="table-toast hidden"></div>
+
+          <!-- Flying Treat Animation Layer -->
+          <div id="treat-fx-layer" class="treat-fx-layer"></div>
         </div>
 
         <!-- BOTTOM PLAYER AREA: Info + Action Bar + 2-Row Wooden Rack -->
@@ -231,6 +239,7 @@
                 <small id="my-score-label">20 Puan</small>
               </div>
               <span id="my-cifte-badge" class="cifte-tag hidden">ÇİFTE (x2)</span>
+              <div id="my-treats-tray" class="seat-treats-tray"></div>
             </div>
 
             <div class="rack-actions">
@@ -243,8 +252,9 @@
               <button id="btn-finish-selected" class="tool-btn finish-tool-btn" disabled title="Seçili taşı atarak eli bitir">Eli Bitir!</button>
             </div>
 
-            <!-- Quick Chat / Emoji Popover Toggle -->
+            <!-- Treat & Quick Chat Popover Toggles -->
             <div class="chat-widget">
+              <button id="btn-toggle-treats" class="tool-btn treat-toggle-btn" title="Masadakilere Çay, Simit, Tost ısmarla">☕ İkram At</button>
               <button id="btn-toggle-chat" class="tool-btn" title="Sohbet ve Hızlı Mesaj">💬 Sohbet <span id="chat-unread" class="unread-dot hidden"></span></button>
             </div>
           </div>
@@ -257,6 +267,19 @@
           </div>
         </div>
       </div>
+
+      <!-- TREAT / IKRAM POPOVER PANEL -->
+      <aside id="treat-panel" class="treat-panel hidden">
+        <div class="chat-header">
+          <strong>☕ Kahvehane Ocağı (İkram At)</strong>
+          <button id="btn-close-treats" class="icon-btn">✕</button>
+        </div>
+        <div class="treat-target-bar">
+          <span class="target-caption">Kime:</span>
+          <div id="treat-targets" class="treat-targets"></div>
+        </div>
+        <div id="treat-items-grid" class="treat-items-grid"></div>
+      </aside>
 
       <!-- SLIDE-OUT CHAT PANEL -->
       <aside id="chat-panel" class="chat-panel hidden">

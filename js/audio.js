@@ -133,6 +133,46 @@
     osc.stop(now + 0.19);
   }
 
+  function playTreatClink() {
+    const c = getCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    // Double tea-glass & spoon metallic clink ("çın-çın!")
+    [2480, 2760].forEach((freq, idx) => {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sine';
+      const t0 = now + idx * 0.095;
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.96, t0 + 0.18);
+      g.gain.setValueAtTime(0.13, t0);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.19);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.2);
+    });
+  }
+
+  function playCoinDing() {
+    const c = getCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    [1046.5, 1318.5].forEach((freq, idx) => {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'triangle';
+      const t0 = now + idx * 0.06;
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.12, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.23);
+    });
+  }
+
   function toggleSound() {
     enabled = !enabled;
     return enabled;
@@ -149,6 +189,8 @@
     playTurnChime,
     playWinFanfare,
     playError,
+    playTreatClink,
+    playCoinDing,
     toggleSound,
     isSoundEnabled
   };

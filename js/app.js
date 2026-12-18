@@ -10,10 +10,39 @@
   const Bot = global.OkeyBot;
   const AudioFX = global.OkeyAudio;
 
+  const TREATS = [
+    { id: 'cay', name: 'Tavşan Kanı Çay', emoji: '☕', cost: 10, verb: 'çay söyledi' },
+    { id: 'simit', name: 'Sıcak Simit', emoji: '🥯', cost: 15, verb: 'sıcak simit attı' },
+    { id: 'tost', name: 'Karışık Tost', emoji: '🥪', cost: 30, verb: 'karışık tost ısmarladı' },
+    { id: 'ayran', name: 'Yayık Ayranı', emoji: '🥛', cost: 15, verb: 'köpüklü ayran yolladı' },
+    { id: 'kahve', name: 'Türk Kahvesi', emoji: '🍵', cost: 25, verb: 'Türk kahvesi söyledi' },
+    { id: 'baklava', name: 'Fıstıklı Baklava', emoji: '🍯', cost: 50, verb: 'tepsi baklavası açtı' }
+  ];
+
+  const BOT_TREAT_REPLIES = {
+    cay: ['Eyvallah, çay harika geldi! ☕', 'Kesene bereket usta! ☕', 'Tavşan kanı olmuş, sağ olasın!'],
+    simit: ['Ooo çıtır simit, eyvallah! 🥯', 'Çayın yanına ne giderdi be! 🥯', 'Sağ olasın usta, afiyetle!'],
+    tost: ['Karışık tost can kurtardı 😋', 'Kesen dert görmesin! 🥪', 'Ooo bol kaşarlı, eyvallah!'],
+    ayran: ['Buz gibi yayık ayranı, sağ ol! 🥛', 'İçim ferahladı valla! 🥛'],
+    kahve: ['Kırk yıl hatırı var, sağ olasın! 🍵', 'Köpüğü de tam kıvamında!'],
+    baklava: ['Ooo ağzımız tatlandı, kesene bereket! 🍯', 'Fıstıklı baklava ha, kralsın! 🍯']
+  };
+
+  function loadInitialCoins() {
+    const raw = Number(localStorage.getItem('okey_coins'));
+    return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 500;
+  }
+
   // --- APPLICATION STATE ---
   const state = {
     mode: 'offline', // 'offline' | 'host' | 'guest'
     nickname: localStorage.getItem('okey_nickname') || 'Oyuncu',
+    coins: loadInitialCoins(),
+    lastFreeCoinAt: 0,
+    treatTarget: 'all', // 'all' | number (seatIndex)
+    seatTreats: {}, // seatIndex -> Array<{ id, emoji, expiresAt }>
+    seatBubbles: {}, // seatIndex -> { text, expiresAt, timer }
+    rewardedRoundKey: null,
     settings: {
       quickPlayers: 4,
       quickScore: 20,
@@ -60,6 +89,7 @@
     const ids = [
       'screen-home', 'screen-lobby', 'screen-game',
       'room-badge', 'room-code-text', 'btn-copy-code', 'btn-copy-link',
+      'coin-wallet', 'coin-balance-text', 'btn-free-coins',
       'btn-rules', 'btn-sound', 'btn-leave',
       'input-nickname', 'input-room-code', 'home-status',
       'btn-start-quick', 'btn-create-room', 'btn-join-room',
@@ -68,11 +98,12 @@
       'felt-table', 'seat-top', 'seat-left', 'seat-right',
       'discard-top-left', 'discard-top-right', 'discard-bottom-left', 'discard-bottom-right',
       'gosterge-slot', 'deck-pile', 'deck-count', 'finish-dropzone',
-      'round-label', 'okey-indicator-text', 'turn-status-text', 'table-toast',
-      'my-seat-info', 'my-name-label', 'my-score-label', 'my-cifte-badge',
+      'round-label', 'okey-indicator-text', 'turn-status-text', 'table-toast', 'treat-fx-layer',
+      'my-seat-info', 'my-name-label', 'my-score-label', 'my-cifte-badge', 'my-treats-tray',
       'btn-sort-runs', 'btn-sort-pairs', 'btn-flip-okey',
       'btn-gosterge', 'btn-cifte-declare', 'btn-discard-selected', 'btn-finish-selected',
       'rack-row-0', 'rack-row-1',
+      'btn-toggle-treats', 'treat-panel', 'btn-close-treats', 'treat-targets', 'treat-items-grid',
       'btn-toggle-chat', 'chat-unread', 'chat-panel', 'btn-close-chat',
       'chat-messages', 'chat-form', 'chat-input',
       'modal-result', 'result-title', 'result-subtitle', 'winning-hand-preview',
@@ -88,6 +119,7 @@
   function init() {
     cacheDom();
     dom['input-nickname'].value = state.nickname;
+    renderCoinBalance();
 
     bindMenuEvents();
     bindTableEvents();
@@ -302,6 +334,22 @@
       dom['btn-sound'].textContent = on ? '🔊 Ses' : '🔇 Sessiz';
     });
 
+    dom['btn-free-coins'].addEventListener('click', () => {
+      const now = Date.now();
+      if (now - state.lastFreeCoinAt < 8000) {
+        showTableToast('Birkaç saniye sonra tekrar ücretsiz coin alabilirsin 🪙');
+        return;
+      }
+      state.lastFreeCoinAt = now;
+      addCoins(250);
+      AudioFX.playCoinDing();
+      if (dom['screen-game'].classList.contains('active')) {
+        showTableToast('🪙 Kahveci ikramı: +250 Coin cüzdanına eklendi!');
+      } else {
+        showHomeStatus('🪙 +250 ücretsiz Coin cüzdanına eklendi!');
+      }
+    });
+
     dom['btn-rules'].addEventListener('click', () => {
       dom['modal-rules'].classList.remove('hidden');
     });
@@ -358,10 +406,28 @@
     state.view = null;
     state.rackSlots.fill(null);
     state.rackRoundKey = null;
+    state.seatTreats = {};
+    state.seatBubbles = {};
     dom['modal-result'].classList.add('hidden');
     dom['chat-panel'].classList.add('hidden');
+    dom['treat-panel'].classList.add('hidden');
     dom['chat-messages'].innerHTML = '';
     showScreen('screen-home');
+  }
+
+  function renderCoinBalance() {
+    if (dom['coin-balance-text']) {
+      dom['coin-balance-text'].textContent = String(state.coins);
+    }
+    if (dom['treat-panel'] && !dom['treat-panel'].classList.contains('hidden')) {
+      renderTreatPanel();
+    }
+  }
+
+  function addCoins(delta) {
+    state.coins = Math.max(0, Math.floor(state.coins + delta));
+    localStorage.setItem('okey_coins', String(state.coins));
+    renderCoinBalance();
   }
 
   function renderLobby() {
@@ -483,6 +549,8 @@
         handleAuthoritativeAction(seat.seatIndex, data.action, data.payload);
       } else if (data.type === 'CHAT_MSG') {
         broadcastChatMessage(seat.seatIndex, seat.name, data.text);
+      } else if (data.type === 'TREAT_SEND') {
+        handleHostTreatSend(seat.seatIndex, seat.name, data.treatId, data.targets);
       } else if (data.type === 'REQUEST_NEXT_ROUND') {
         if (state.authRound && (state.authRound.winnerIndex !== null || state.authRound.isDraw)) {
           if (state.matchOver) startAuthoritativeMatch(true);
@@ -537,6 +605,8 @@
         showTableToast(data.message);
       } else if (data.type === 'CHAT_BROADCAST') {
         appendChatMessage(data.seatIndex, data.sender, data.text);
+      } else if (data.type === 'TREAT_BROADCAST') {
+        playTreatEvent(data.event);
       } else if (data.type === 'KICKED') {
         alert('Masa sahibi tarafından odadan çıkarıldınız.');
         leaveToMainMenu();
@@ -925,6 +995,10 @@
 
     // Play subtle audio cues on turn/state changes
     if (oldView && oldView.roundKey === v.roundKey) {
+      if (oldView.gostergeClaimedBy === null && v.gostergeClaimedBy === v.mySeatIndex) {
+        addCoins(40);
+        AudioFX.playCoinDing();
+      }
       if (oldView.turnIndex !== v.turnIndex && v.turnIndex === v.mySeatIndex) {
         AudioFX.playTurnChime();
       } else if (v.myHand.length > oldView.myHand.length) {
@@ -935,7 +1009,14 @@
     }
 
     if ((v.winnerIndex !== null || v.isDraw) && (!oldView || (oldView.winnerIndex === null && !oldView.isDraw))) {
-      if (v.winnerIndex !== null) AudioFX.playWinFanfare();
+      if (v.winnerIndex !== null) {
+        AudioFX.playWinFanfare();
+        if (v.winnerIndex === v.mySeatIndex && state.rewardedRoundKey !== v.roundKey) {
+          state.rewardedRoundKey = v.roundKey;
+          const pts = (v.winResult && v.winResult.penaltyPoints) || 2;
+          addCoins(pts * 60);
+        }
+      }
     }
 
     syncRackWithHand(v);
@@ -1127,7 +1208,10 @@
     dom['my-name-label'].textContent = me.name;
     dom['my-score-label'].textContent = me.score + ' Puan';
     dom['my-seat-info'].classList.toggle('active-turn', isMyTurn);
+    dom['my-seat-info'].dataset.seatIndex = String(myIdx);
     dom['my-cifte-badge'].classList.toggle('hidden', !me.declaredCifte);
+    renderSeatTreatsInto(dom['my-treats-tray'], myIdx);
+    attachActiveBubbleIfAny(dom['my-seat-info'], myIdx);
 
     // Toolbar buttons
     const canClaimGosterge = isMyTurn && v.myFirstTurn && v.gostergeClaimedBy === null &&
@@ -1190,9 +1274,21 @@
         <strong>${escapeHtml(player.name)}</strong>
         <small>${player.score} Puan</small>
       </div>
-      <span class="mini-rack-pill" title="Istakasındaki taş sayısı">${player.tileCount} taş</span>
       ${cifteHtml}
+      <div class="seat-treats-tray"></div>
+      <button type="button" class="seat-treat-btn" title="${escapeHtml(player.name)} oyuncusuna çay/simit/tost ısmarla">☕</button>
     `;
+
+    const tray = el.querySelector('.seat-treats-tray');
+    renderSeatTreatsInto(tray, player.seatIndex);
+
+    const treatBtn = el.querySelector('.seat-treat-btn');
+    treatBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openTreatPanelFor(player.seatIndex);
+    });
+
+    attachActiveBubbleIfAny(el, player.seatIndex);
   }
 
   function renderDiscardZone(zoneEl, pile, captionText, allowDrawFromHere, allowDiscardHere) {
@@ -1563,10 +1659,33 @@
       attemptFinishWithTile(state.selectedTileId);
     });
 
+    // Treat Panel
+    dom['btn-toggle-treats'].addEventListener('click', () => {
+      const opening = dom['treat-panel'].classList.contains('hidden');
+      if (opening) {
+        dom['chat-panel'].classList.add('hidden');
+        renderTreatPanel();
+        dom['treat-panel'].classList.remove('hidden');
+      } else {
+        dom['treat-panel'].classList.add('hidden');
+      }
+    });
+
+    dom['btn-close-treats'].addEventListener('click', () => {
+      dom['treat-panel'].classList.add('hidden');
+    });
+
     // Chat Panel
     dom['btn-toggle-chat'].addEventListener('click', () => {
-      dom['chat-panel'].classList.toggle('hidden');
-      dom['chat-unread'].classList.add('hidden');
+      const opening = dom['chat-panel'].classList.contains('hidden');
+      if (opening) {
+        dom['treat-panel'].classList.add('hidden');
+        dom['chat-panel'].classList.remove('hidden');
+        dom['chat-unread'].classList.add('hidden');
+        scrollChatToBottom();
+      } else {
+        dom['chat-panel'].classList.add('hidden');
+      }
     });
 
     dom['btn-close-chat'].addEventListener('click', () => {
@@ -1622,30 +1741,331 @@
     }
   }
 
-  function appendChatMessage(seatIndex, sender, text) {
+  function scrollChatToBottom() {
+    const box = dom['chat-messages'];
+    if (!box) return;
+    box.scrollTop = box.scrollHeight;
+    requestAnimationFrame(() => {
+      box.scrollTop = box.scrollHeight;
+      if (box.lastElementChild) {
+        box.lastElementChild.scrollIntoView({ block: 'end' });
+      }
+    });
+  }
+
+  function findSeatElement(seatIndex) {
+    if (!state.view) return null;
+    if (seatIndex === state.view.mySeatIndex) {
+      return dom['my-seat-info'];
+    }
+    return document.querySelector(`.table-seat[data-seat-index="${seatIndex}"]`);
+  }
+
+  function showSeatBubble(seatIndex, text, durationMs) {
+    const prev = state.seatBubbles[seatIndex];
+    if (prev && prev.timer) clearTimeout(prev.timer);
+
+    const dur = durationMs || 4200;
+    const expiresAt = Date.now() + dur;
+    const timer = setTimeout(() => {
+      delete state.seatBubbles[seatIndex];
+      const seatEl = findSeatElement(seatIndex);
+      if (seatEl) {
+        const old = seatEl.querySelector('.speech-bubble');
+        if (old) old.remove();
+      }
+    }, dur);
+
+    state.seatBubbles[seatIndex] = { text, expiresAt, timer };
+    const seatEl = findSeatElement(seatIndex);
+    if (seatEl) {
+      attachActiveBubbleIfAny(seatEl, seatIndex);
+    }
+  }
+
+  function attachActiveBubbleIfAny(seatEl, seatIndex) {
+    const old = seatEl.querySelector('.speech-bubble');
+    if (old) old.remove();
+
+    const entry = state.seatBubbles[seatIndex];
+    if (!entry || entry.expiresAt <= Date.now()) return;
+
+    const bub = document.createElement('div');
+    bub.className = 'speech-bubble';
+    bub.textContent = entry.text;
+    seatEl.appendChild(bub);
+  }
+
+  function appendChatMessage(seatIndex, sender, text, isSystemLine) {
     const box = dom['chat-messages'];
     const row = document.createElement('div');
     row.className = 'chat-msg';
-    row.innerHTML = `<strong>${escapeHtml(sender)}:</strong> ${escapeHtml(text)}`;
+    if (isSystemLine) {
+      row.innerHTML = `<span style="color:#fde68a">${escapeHtml(text)}</span>`;
+    } else {
+      row.innerHTML = `<strong>${escapeHtml(sender)}:</strong> ${escapeHtml(text)}`;
+    }
     box.appendChild(row);
-    box.scrollTop = box.scrollHeight;
+    scrollChatToBottom();
 
     if (dom['chat-panel'].classList.contains('hidden')) {
       dom['chat-unread'].classList.remove('hidden');
     }
 
-    // Show floating speech bubble above speaker's seat
-    if (state.view && seatIndex !== state.view.mySeatIndex) {
-      const seatEl = document.querySelector(`.table-seat[data-seat-index="${seatIndex}"]`);
+    if (!isSystemLine && typeof seatIndex === 'number') {
+      showSeatBubble(seatIndex, text, 4200);
+    }
+  }
+
+  // --- KAHVEHANE TREATS (ÇAY, SİMİT, TOST, KAHVE, AYRAN, BAKLAVA) ---
+  function openTreatPanelFor(targetSeatOrAll) {
+    state.treatTarget = targetSeatOrAll;
+    dom['chat-panel'].classList.add('hidden');
+    renderTreatPanel();
+    dom['treat-panel'].classList.remove('hidden');
+  }
+
+  function getResolvedTreatTargets() {
+    if (!state.view) return [];
+    const opponents = state.view.players
+      .filter(p => p.seatIndex !== state.view.mySeatIndex)
+      .map(p => p.seatIndex);
+
+    if (state.treatTarget === 'all') return opponents;
+    if (opponents.includes(state.treatTarget)) return [state.treatTarget];
+    state.treatTarget = 'all';
+    return opponents;
+  }
+
+  function renderTreatPanel() {
+    if (!state.view) return;
+    const opponents = state.view.players.filter(p => p.seatIndex !== state.view.mySeatIndex);
+    const targetsContainer = dom['treat-targets'];
+    targetsContainer.innerHTML = '';
+
+    // Validate current selection
+    if (state.treatTarget !== 'all' && !opponents.some(o => o.seatIndex === state.treatTarget)) {
+      state.treatTarget = 'all';
+    }
+
+    if (opponents.length > 1) {
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'treat-target-pill' + (state.treatTarget === 'all' ? ' active' : '');
+      allBtn.textContent = 'Masaya (Herkese)';
+      allBtn.addEventListener('click', () => {
+        state.treatTarget = 'all';
+        renderTreatPanel();
+      });
+      targetsContainer.appendChild(allBtn);
+    } else if (opponents.length === 1) {
+      state.treatTarget = opponents[0].seatIndex;
+    }
+
+    for (const opp of opponents) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'treat-target-pill' + (state.treatTarget === opp.seatIndex ? ' active' : '');
+      btn.textContent = opp.name;
+      btn.addEventListener('click', () => {
+        state.treatTarget = opp.seatIndex;
+        renderTreatPanel();
+      });
+      targetsContainer.appendChild(btn);
+    }
+
+    const activeTargets = getResolvedTreatTargets();
+    const count = Math.max(1, activeTargets.length);
+
+    const grid = dom['treat-items-grid'];
+    grid.innerHTML = '';
+    for (const item of TREATS) {
+      const totalCost = item.cost * count;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'treat-item-btn';
+      btn.disabled = state.coins < totalCost;
+      btn.innerHTML = `
+        <span class="treat-emoji">${item.emoji}</span>
+        <div class="treat-meta">
+          <strong>${escapeHtml(item.name)}</strong>
+          <small>🪙 ${totalCost} Coin</small>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        triggerSendTreat(item.id);
+      });
+      grid.appendChild(btn);
+    }
+  }
+
+  function triggerSendTreat(treatId) {
+    if (!state.view) return;
+    const item = TREATS.find(t => t.id === treatId);
+    const targets = getResolvedTreatTargets();
+    if (!item || targets.length === 0) return;
+
+    const totalCost = item.cost * targets.length;
+    if (state.coins < totalCost) {
+      AudioFX.playError();
+      showTableToast('Yeterli coin yok! Üstteki + butonundan ücretsiz coin alabilirsin 🪙');
+      return;
+    }
+
+    addCoins(-totalCost);
+    dom['treat-panel'].classList.add('hidden');
+
+    if (state.mode === 'guest') {
+      state.net.sendToHost({
+        type: 'TREAT_SEND',
+        treatId: item.id,
+        targets: targets
+      });
+    } else {
+      const me = state.seats[state.mySeatIndex];
+      handleHostTreatSend(state.mySeatIndex, me.name, item.id, targets);
+    }
+  }
+
+  function handleHostTreatSend(fromSeat, fromName, treatId, targets) {
+    const item = TREATS.find(t => t.id === treatId);
+    if (!item || !Array.isArray(targets) || targets.length === 0) return;
+
+    const validTargets = targets.filter(idx => idx >= 0 && idx < state.seats.length && idx !== fromSeat);
+    if (validTargets.length === 0) return;
+
+    const event = {
+      fromSeat,
+      fromName,
+      treatId: item.id,
+      targets: validTargets
+    };
+
+    playTreatEvent(event);
+    if (state.mode === 'host') {
+      state.net.broadcastFromHost({
+        type: 'TREAT_BROADCAST',
+        event
+      });
+    }
+
+    // Friendly bot reaction if a bot received çay/simit/tost!
+    const botRecipients = validTargets.filter(idx => state.seats[idx] && state.seats[idx].type === 'bot');
+    if (botRecipients.length > 0) {
+      const responderIdx = botRecipients[Math.floor(Math.random() * botRecipients.length)];
+      const pool = BOT_TREAT_REPLIES[item.id] || ['Eyvallah kesene bereket!'];
+      const reply = pool[Math.floor(Math.random() * pool.length)];
+      setTimeout(() => {
+        if (!state.authRound) return;
+        broadcastChatMessage(responderIdx, state.seats[responderIdx].name, reply);
+      }, 1050);
+    }
+  }
+
+  function playTreatEvent(ev) {
+    const item = TREATS.find(t => t.id === ev.treatId);
+    if (!item || !state.view) return;
+
+    AudioFX.playTreatClink();
+
+    const targetNames = ev.targets
+      .map(idx => (state.view.players[idx] ? state.view.players[idx].name : ''))
+      .filter(Boolean);
+
+    const whoLabel = ev.targets.length > 1 && ev.targets.length >= state.view.numPlayers - 1
+      ? 'tüm masaya'
+      : targetNames.join(', ') + ' oyuncusuna';
+
+    const msgLine = `${item.emoji} ${ev.fromName}, ${whoLabel} ${item.verb}!`;
+    showTableToast(msgLine, 3400);
+    appendChatMessage(null, '', msgLine, true);
+
+    const fromEl = findSeatElement(ev.fromSeat);
+    const fromRect = fromEl
+      ? fromEl.getBoundingClientRect()
+      : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 40, height: 40 };
+
+    const startX = fromRect.left + fromRect.width / 2 - 18;
+    const startY = fromRect.top + fromRect.height / 2 - 18;
+
+    ev.targets.forEach((toSeat, i) => {
+      const toEl = findSeatElement(toSeat);
+      const toRect = toEl
+        ? toEl.getBoundingClientRect()
+        : { left: window.innerWidth / 2, top: 80, width: 40, height: 40 };
+
+      const endX = toRect.left + toRect.width / 2 - 18;
+      const endY = toRect.top + toRect.height / 2 - 18;
+
+      const flyer = document.createElement('div');
+      flyer.className = 'flying-treat';
+      flyer.textContent = item.emoji;
+      flyer.style.left = startX + 'px';
+      flyer.style.top = startY + 'px';
+      flyer.style.transform = 'translate(0px, 0px) scale(0.7) rotate(-15deg)';
+      document.body.appendChild(flyer);
+
+      setTimeout(() => {
+        requestAnimationFrame(() => {
+          const dx = endX - startX;
+          const dy = endY - startY;
+          flyer.style.transform = `translate(${dx}px, ${dy}px) scale(1.25) rotate(12deg)`;
+        });
+      }, i * 90);
+
+      setTimeout(() => {
+        flyer.remove();
+        addTreatToSeatTray(toSeat, item);
+      }, 730 + i * 90);
+    });
+  }
+
+  function addTreatToSeatTray(seatIndex, item) {
+    if (!state.seatTreats[seatIndex]) state.seatTreats[seatIndex] = [];
+    const entry = {
+      uid: Date.now() + '_' + Math.random(),
+      emoji: item.emoji,
+      name: item.name,
+      expiresAt: Date.now() + 18000
+    };
+    state.seatTreats[seatIndex].push(entry);
+    if (state.seatTreats[seatIndex].length > 3) {
+      state.seatTreats[seatIndex].shift();
+    }
+    refreshSingleSeatTray(seatIndex);
+
+    setTimeout(() => {
+      if (!state.seatTreats[seatIndex]) return;
+      state.seatTreats[seatIndex] = state.seatTreats[seatIndex].filter(x => x.uid !== entry.uid);
+      refreshSingleSeatTray(seatIndex);
+    }, 18100);
+  }
+
+  function refreshSingleSeatTray(seatIndex) {
+    if (!state.view) return;
+    if (seatIndex === state.view.mySeatIndex) {
+      renderSeatTreatsInto(dom['my-treats-tray'], seatIndex);
+    } else {
+      const seatEl = findSeatElement(seatIndex);
       if (seatEl) {
-        const old = seatEl.querySelector('.speech-bubble');
-        if (old) old.remove();
-        const bub = document.createElement('div');
-        bub.className = 'speech-bubble';
-        bub.textContent = text;
-        seatEl.appendChild(bub);
-        setTimeout(() => bub.remove(), 3500);
+        const tray = seatEl.querySelector('.seat-treats-tray');
+        if (tray) renderSeatTreatsInto(tray, seatIndex);
       }
+    }
+  }
+
+  function renderSeatTreatsInto(trayEl, seatIndex) {
+    if (!trayEl) return;
+    trayEl.innerHTML = '';
+    const now = Date.now();
+    const list = (state.seatTreats[seatIndex] || []).filter(t => t.expiresAt > now);
+    state.seatTreats[seatIndex] = list;
+    for (const t of list) {
+      const span = document.createElement('span');
+      span.className = 'table-treat-badge';
+      span.textContent = t.emoji;
+      span.title = t.name;
+      trayEl.appendChild(span);
     }
   }
 
@@ -1677,7 +2097,10 @@
       dom['result-title'].textContent = v.matchOver
         ? '🏆 Maç Tamamlandı!'
         : '🎉 ' + winner.name + ' Eli Kazandı!';
-      dom['result-subtitle'].textContent = winDesc;
+      const myRewardNote = v.winnerIndex === v.mySeatIndex
+        ? ` · +${(wr.penaltyPoints || 2) * 60} 🪙 Coin Kazandın!`
+        : '';
+      dom['result-subtitle'].textContent = winDesc + myRewardNote;
 
       // Render winning melds visually
       for (const meld of wr.melds) {
