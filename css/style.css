@@ -178,6 +178,21 @@ html, body {
   filter: brightness(1.08);
 }
 
+.customize-top-btn {
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.22), rgba(234, 88, 12, 0.22));
+  border: 1px solid rgba(245, 185, 66, 0.5);
+  color: #fef3c7;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.customize-top-btn:hover {
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.35), rgba(234, 88, 12, 0.35));
+  transform: translateY(-1px);
+}
+
 /* BUTTONS */
 button {
   cursor: pointer;
@@ -1634,4 +1649,415 @@ button:disabled {
   .pos-bottom-right { right: 8%; bottom: 10%; }
   .pos-top-left { left: 10%; top: 20%; }
   .pos-top-right { right: 10%; top: 20%; }
+}
+
+/* =====================================================
+   CUSTOMIZATION SHOP MODAL
+   ===================================================== */
+.shop-modal-card {
+  max-width: 680px;
+}
+
+.shop-subtitle {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+.shop-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shop-coin-pill {
+  background: rgba(245, 185, 66, 0.16);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  color: #fde68a;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13.5px;
+}
+
+.shop-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.32);
+  padding: 5px;
+  border-radius: 12px;
+  margin: 14px 0 16px;
+}
+
+.shop-tab {
+  background: transparent;
+  color: var(--text-muted);
+  padding: 9px 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shop-tab.active {
+  background: rgba(245, 185, 66, 0.2);
+  color: var(--accent);
+  border: 1px solid rgba(245, 185, 66, 0.4);
+}
+
+.shop-items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.shop-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(255, 255, 255, 0.11);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  transition: all 0.16s ease;
+}
+
+.shop-card.equipped {
+  border-color: var(--success);
+  background: rgba(45, 212, 191, 0.09);
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.2);
+}
+
+.shop-preview-box {
+  height: 78px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.shop-swatch-table {
+  width: 86%;
+  height: 56px;
+  border-radius: 14px;
+  border: 5px solid #4a2812;
+  box-shadow: inset 0 0 16px rgba(0,0,0,0.5);
+}
+
+.shop-swatch-rack {
+  width: 88%;
+  height: 44px;
+  border-radius: 8px;
+  border: 2px solid #3c1f0a;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.shop-swatch-rack::after {
+  content: '';
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0,0,0,0.45);
+}
+
+.shop-card-info strong {
+  display: block;
+  font-size: 13.5px;
+  margin-bottom: 3px;
+}
+
+.shop-card-info small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.shop-action-btn {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shop-action-btn.btn-equipped {
+  background: rgba(45, 212, 191, 0.2);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  cursor: default;
+}
+
+.shop-action-btn.btn-select {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.shop-action-btn.btn-select:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.shop-action-btn.btn-buy {
+  background: linear-gradient(135deg, #f5b942, #d97706);
+  color: #1c1102;
+}
+
+.shop-action-btn.btn-buy:hover {
+  filter: brightness(1.08);
+}
+
+/* =====================================================
+   1. TABLE & AMBIENT BACKGROUND THEMES
+   ===================================================== */
+body.theme-table-bordo {
+  background: radial-gradient(circle at center, #381018 0%, #140508 100%);
+}
+body.theme-table-bordo .felt-table,
+.shop-swatch-table.swatch-bordo {
+  background: radial-gradient(ellipse at center, #7f1d2d 0%, #58111d 58%, #33070f 100%);
+  border-color: #3d1810;
+}
+
+body.theme-table-aegean {
+  background: radial-gradient(circle at center, #0f2942 0%, #06101a 100%);
+}
+body.theme-table-aegean .felt-table,
+.shop-swatch-table.swatch-aegean {
+  background: radial-gradient(ellipse at center, #1d5a8a 0%, #123c61 58%, #0a233b 100%);
+  border-color: #2b3948;
+}
+
+body.theme-table-ottoman {
+  background: radial-gradient(circle at center, #1c2e24 0%, #09120d 100%);
+}
+body.theme-table-ottoman .felt-table,
+.shop-swatch-table.swatch-ottoman {
+  background:
+    repeating-linear-gradient(45deg, rgba(245, 185, 66, 0.055) 0px, rgba(245, 185, 66, 0.055) 2px, transparent 2px, transparent 18px),
+    repeating-linear-gradient(-45deg, rgba(245, 185, 66, 0.055) 0px, rgba(245, 185, 66, 0.055) 2px, transparent 2px, transparent 18px),
+    radial-gradient(ellipse at center, #195e43 0%, #0f422e 60%, #08291c 100%);
+  border-color: #6b4417;
+  box-shadow:
+    inset 0 0 50px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 3px rgba(245, 185, 66, 0.45),
+    0 14px 32px rgba(0, 0, 0, 0.65);
+}
+
+body.theme-table-amber {
+  background: radial-gradient(circle at center, #332010 0%, #120b05 100%);
+}
+body.theme-table-amber .felt-table,
+.shop-swatch-table.swatch-amber {
+  background: radial-gradient(ellipse at center, #854d1e 0%, #5c3311 58%, #361c07 100%);
+  border-color: #3a1f0b;
+}
+
+body.theme-table-neon {
+  background: radial-gradient(circle at center, #111827 0%, #05070c 100%);
+}
+body.theme-table-neon .felt-table,
+.shop-swatch-table.swatch-neon {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.12) 0%, transparent 55%),
+    radial-gradient(ellipse at center, #1e293b 0%, #111827 62%, #090d16 100%);
+  border-color: #1e293b;
+  box-shadow:
+    inset 0 0 40px rgba(45, 212, 191, 0.2),
+    inset 0 0 0 2px rgba(45, 212, 191, 0.55),
+    0 0 28px rgba(45, 212, 191, 0.22);
+}
+
+.shop-swatch-table.swatch-classic {
+  background: radial-gradient(ellipse at center, var(--felt-light) 0%, var(--felt-mid) 60%, var(--felt-dark) 100%);
+  border-color: var(--wood-rim);
+}
+
+/* =====================================================
+   2. WOODEN / LUXURY RACK (ISTAKA) THEMES
+   ===================================================== */
+.shop-swatch-rack.swatch-walnut {
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 50%, var(--wood-dark) 100%);
+}
+
+body.theme-rack-oak .wooden-rack,
+.shop-swatch-rack.swatch-oak {
+  background: linear-gradient(180deg, #dfb37c 0%, #c69359 48%, #9e6e38 100%);
+  border-color: #784f21;
+}
+body.theme-rack-oak .rack-divider {
+  background: linear-gradient(180deg, #784f21, #d4a36a);
+}
+
+body.theme-rack-ebony .wooden-rack,
+.shop-swatch-rack.swatch-ebony {
+  background: linear-gradient(180deg, #322e2b 0%, #1f1c1a 50%, #12100e 100%);
+  border-color: #c59b38;
+  box-shadow:
+    inset 0 1px 3px rgba(245, 185, 66, 0.3),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.7),
+    0 12px 26px rgba(0, 0, 0, 0.7);
+}
+body.theme-rack-ebony .rack-divider {
+  background: linear-gradient(90deg, #8a6418, #f5b942, #8a6418);
+}
+
+body.theme-rack-mahogany .wooden-rack,
+.shop-swatch-rack.swatch-mahogany {
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 24px),
+    linear-gradient(180deg, #882921 0%, #611812 50%, #3d0c08 100%);
+  border-color: #2e0704;
+}
+body.theme-rack-mahogany .rack-divider {
+  background: linear-gradient(90deg, #d6c7b2, #fff8eb, #d6c7b2);
+}
+
+body.theme-rack-marble .wooden-rack,
+.shop-swatch-rack.swatch-marble {
+  background:
+    linear-gradient(125deg, rgba(255,255,255,0.07) 0%, transparent 28%, rgba(245,185,66,0.1) 48%, transparent 52%, rgba(255,255,255,0.05) 82%),
+    linear-gradient(180deg, #2a3038 0%, #1a1e24 52%, #101317 100%);
+  border-color: #eab308;
+}
+body.theme-rack-marble .rack-divider {
+  background: linear-gradient(90deg, #713f12, #fde047, #713f12);
+}
+
+/* =====================================================
+   3. TILE SHAPE, SURFACE & NUMERAL THEMES
+   ===================================================== */
+/* Capsule / Rounded Porcelain + Diamond Dimple */
+body.theme-tile-capsule .okey-tile,
+.okey-tile.preview-tile-capsule {
+  border-radius: 17px;
+  background: linear-gradient(180deg, #ffffff 0%, #e5ebf3 100%);
+  border-color: #cbd5e1;
+  box-shadow: 0 3px 0 #94a3b8, 0 5px 10px rgba(0, 0, 0, 0.36);
+}
+body.theme-tile-capsule .okey-tile .tile-dimple,
+.okey-tile.preview-tile-capsule .tile-dimple {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  width: 9px;
+  height: 9px;
+}
+body.theme-tile-capsule .deck-pile {
+  border-radius: 17px;
+  background: linear-gradient(180deg, #ffffff 0%, #dbe3ee 100%);
+}
+
+/* Sharp Retro Antique Bone + Square Stamp */
+body.theme-tile-retro .okey-tile,
+.okey-tile.preview-tile-retro {
+  border-radius: 2px;
+  background: linear-gradient(180deg, #f7ecd2 0%, #dec99e 100%);
+  border-color: #b69b6a;
+  box-shadow:
+    inset 0 0 0 2px rgba(133, 98, 45, 0.22),
+    0 3px 0 #997f50,
+    0 5px 10px rgba(0, 0, 0, 0.42);
+}
+body.theme-tile-retro .okey-tile .tile-num,
+.okey-tile.preview-tile-retro .tile-num {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 800;
+}
+body.theme-tile-retro .okey-tile .tile-dimple,
+.okey-tile.preview-tile-retro .tile-dimple {
+  border-radius: 2px;
+  width: 10px;
+  height: 10px;
+}
+body.theme-tile-retro .deck-pile {
+  border-radius: 2px;
+}
+
+/* Matte Black Obsidian VIP */
+body.theme-tile-obsidian .okey-tile,
+.okey-tile.preview-tile-obsidian {
+  border-radius: 9px;
+  background: linear-gradient(180deg, #272d38 0%, #141820 100%);
+  border-color: #3f4859;
+  box-shadow: 0 3px 0 #090b0f, 0 6px 12px rgba(0, 0, 0, 0.6);
+}
+body.theme-tile-obsidian .okey-tile .tile-num,
+.okey-tile.preview-tile-obsidian .tile-num {
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+body.theme-tile-obsidian .color-red .tile-num,
+.okey-tile.preview-tile-obsidian.color-red .tile-num { color: #ff5468; }
+body.theme-tile-obsidian .color-red .tile-dimple,
+.okey-tile.preview-tile-obsidian.color-red .tile-dimple { background: #ff5468; }
+
+body.theme-tile-obsidian .color-yellow .tile-num { color: #ffd43b; }
+body.theme-tile-obsidian .color-yellow .tile-dimple { background: #ffd43b; }
+
+body.theme-tile-obsidian .color-blue .tile-num { color: #4dabf7; }
+body.theme-tile-obsidian .color-blue .tile-dimple { background: #4dabf7; }
+
+body.theme-tile-obsidian .color-black .tile-num { color: #f1f5f9; }
+body.theme-tile-obsidian .color-black .tile-dimple { background: #f1f5f9; }
+
+body.theme-tile-obsidian .deck-pile {
+  background: linear-gradient(180deg, #272d38 0%, #141820 100%);
+  border-color: #475569;
+  box-shadow: 0 3px 0 #0f172a, 0 6px 0 #020617, 0 10px 16px rgba(0,0,0,0.6);
+}
+body.theme-tile-obsidian .deck-count {
+  color: #f8fafc;
+}
+
+/* Royal Gold-Leaf Tiles */
+body.theme-tile-royal .okey-tile,
+.okey-tile.preview-tile-royal {
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fffef7 0%, #f6e6be 100%);
+  border: 1.5px solid #e6a832;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 3px 0 #b78019,
+    0 6px 12px rgba(0, 0, 0, 0.45);
+}
+body.theme-tile-royal .deck-pile {
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fffef7 0%, #f6e6be 100%);
+  border: 1.5px solid #e6a832;
+}
+
+/* =====================================================
+   4. AVATAR FRAMES (SYNCED ACROSS P2P)
+   ===================================================== */
+.seat-avatar, .avatar-dot {
+  font-size: 15px;
+}
+
+.avatar-frame-gold {
+  background: linear-gradient(135deg, #fde047, #d97706) !important;
+  color: #1c1102 !important;
+  border: 2px solid #fef08a !important;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
+}
+
+.avatar-frame-neon {
+  background: linear-gradient(135deg, #0f172a, #1e293b) !important;
+  color: #2dd4bf !important;
+  border: 2px solid #2dd4bf !important;
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.7);
+}
+
+.avatar-frame-fire {
+  background: linear-gradient(135deg, #7f1d1d, #ea580c) !important;
+  color: #fef3c7 !important;
+  border: 2px solid #fb923c !important;
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.75);
 }

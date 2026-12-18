@@ -32,11 +32,12 @@
       </div>
 
       <div class="topbar-actions">
-        <div id="coin-wallet" class="coin-wallet" title="Maç kazandıkça coin birikir; azaldığında tıklayıp ücretsiz takviye alabilirsin">
+        <div id="coin-wallet" class="coin-wallet" title="Maç kazandıkça coin birikir; azaldığında + ile ücretsiz takviye alabilirsin">
           <span class="coin-icon">🪙</span>
           <strong id="coin-balance-text">500</strong>
-          <button id="btn-free-coins" class="coin-plus-btn" title="Ücretsiz +200 Coin Al">+</button>
+          <button id="btn-free-coins" class="coin-plus-btn" title="Ücretsiz +250 Coin Al">+</button>
         </div>
+        <button id="btn-customize" class="customize-top-btn" title="Masa, Istaka, Taş Şekli ve Avatar Mağazası">🎨 Özelleştir</button>
         <button id="btn-rules" class="ghost-btn" title="Kurallar ve Kısayollar">Kurallar</button>
         <button id="btn-sound" class="ghost-btn" title="Ses Aç/Kapat">🔊 Ses</button>
         <button id="btn-leave" class="danger-ghost-btn hidden" title="Masadan Ayrıl">Çıkış</button>
@@ -325,6 +326,31 @@
           <button id="btn-next-round" class="primary-btn">Sonraki Ele Geç</button>
           <button id="btn-back-lobby" class="ghost-btn">Ana Menü</button>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL: CUSTOMIZE & COIN SHOP -->
+    <div id="modal-customize" class="modal-backdrop hidden">
+      <div class="modal-card shop-modal-card">
+        <div class="modal-header-row">
+          <div>
+            <h2>🎨 Görünüm &amp; Mağaza</h2>
+            <small class="shop-subtitle">Masa çuhasını, ıstakanı, taş şekillerini ve avatarını dilediğin gibi özelleştir.</small>
+          </div>
+          <div class="shop-header-right">
+            <span class="shop-coin-pill">🪙 <strong id="shop-coin-text">500</strong></span>
+            <button id="btn-close-customize" class="icon-btn">✕</button>
+          </div>
+        </div>
+
+        <div class="shop-tabs" id="shop-tabs">
+          <button type="button" class="shop-tab active" data-cat="tables">🟩 Masa &amp; Arka Plan</button>
+          <button type="button" class="shop-tab" data-cat="racks">🪵 Istaka</button>
+          <button type="button" class="shop-tab" data-cat="tiles">🀄 Taş Şekli &amp; Stili</button>
+          <button type="button" class="shop-tab" data-cat="avatars">👑 Avatar &amp; Çerçeve</button>
+        </div>
+
+        <div id="shop-items-grid" class="shop-items-grid"></div>
       </div>
     </div>
 

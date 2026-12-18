@@ -28,6 +28,58 @@
     baklava: ['Ooo ağzımız tatlandı, kesene bereket! 🍯', 'Fıstıklı baklava ha, kralsın! 🍯']
   };
 
+  const SHOP_CATALOG = {
+    tables: [
+      { id: 'classic', name: 'Klasik Yeşil Çuha', desc: 'Geleneksel zümrüt yeşili çuha ve ceviz çerçeve.', cost: 0 },
+      { id: 'bordo', name: 'Bordo Kadife Salon', desc: 'Asil koyu bordo kadife masa ve maun kenar.', cost: 0 },
+      { id: 'aegean', name: 'Ege Gece Mavisi', desc: 'Derin safir lacivert çuha ve koyu ahşap çerçeve.', cost: 150 },
+      { id: 'amber', name: 'Kehribar Ocakbaşı', desc: 'Sıcak bakır ve kehribar tonlu nostaljik masa.', cost: 250 },
+      { id: 'ottoman', name: 'Osmanlı Saray İşlemesi', desc: 'Altın şeritli, geometrik işlemeli lüks zümrüt masa.', cost: 400 },
+      { id: 'neon', name: 'Gece Neon VIP', desc: 'Parlayan turkuaz neon çerçeveli obsidyen VIP salon.', cost: 600 }
+    ],
+    racks: [
+      { id: 'walnut', name: 'Klasik Ceviz Istaka', desc: 'Doğal sıcak ceviz ağacı ıstaka.', cost: 0 },
+      { id: 'oak', name: 'Açık Kayın Ahşap', desc: 'Ferah açık meşe ve kayın ağacı dokusu.', cost: 0 },
+      { id: 'ebony', name: 'Koyu Abanoz & Altın', desc: 'Siyah abanoz gövde ve altın şerit ayracı.', cost: 200 },
+      { id: 'mahogany', name: 'Sedefli Kızıl Maun', desc: 'Sedef şeritli kızıl maun usta ıstakası.', cost: 380 },
+      { id: 'marble', name: 'İtalyan Siyah Mermer', desc: 'Altın damarlı lüks siyah mermer VIP ıstaka.', cost: 550 }
+    ],
+    tiles: [
+      { id: 'classic', name: 'Klasik Fildişi Taş', desc: 'Geleneksel krem taş ve yuvarlak çukur göbek.', cost: 0 },
+      { id: 'capsule', name: 'Oval Porselen', desc: 'Yumuşak oval köşeli beyaz porselen ve elmas göbek.', cost: 0 },
+      { id: 'retro', name: 'Keskin Köşe Antika Kemik', desc: 'Nostaljik keskin hatlı kemik taş ve tırnaklı rakamlar.', cost: 180 },
+      { id: 'obsidian', name: 'Siyah Obsidyen (Gece)', desc: 'Mat siyah taş üzerinde yüksek kontrastlı canlı rakamlar.', cost: 450 },
+      { id: 'royal', name: 'Altın Varaklı Kraliyet', desc: 'Altın çerçeveli sedefli fildişi özel VIP taş serisi.', cost: 750 }
+    ],
+    avatars: [
+      { id: 'letter', name: 'Klasik Baş Harf', desc: 'İsminin baş harfiyle sade oyuncu rozeti.', cost: 0, icon: null, frame: '' },
+      { id: 'tea', name: 'Çay Tiryakisi', desc: 'Masanın demli çay müdavimi (Online görünür).', cost: 0, icon: '☕', frame: '' },
+      { id: 'nazar', name: 'Nazar Boncuğu', desc: 'Turkuaz neon çerçeveli nazarlık (Online görünür).', cost: 120, icon: '🧿', frame: 'avatar-frame-neon' },
+      { id: 'eagle', name: 'Usta Kartal', desc: 'Keskin gözlü taş takipçisi rozeti (Online görünür).', cost: 250, icon: '🦅', frame: '' },
+      { id: 'crown', name: 'Okey Kralı', desc: 'Altın taç ve parlayan altın çerçeve (Online görünür).', cost: 500, icon: '👑', frame: 'avatar-frame-gold' },
+      { id: 'fire', name: 'Seri Katili', desc: 'Alevli kor çerçeve ve ateş rozeti (Online görünür).', cost: 650, icon: '🔥', frame: 'avatar-frame-fire' }
+    ]
+  };
+
+  function loadOwnedItems() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('okey_owned_items') || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function loadEquippedItems() {
+    const defaults = { tables: 'classic', racks: 'walnut', tiles: 'classic', avatars: 'letter' };
+    try {
+      const parsed = JSON.parse(localStorage.getItem('okey_equipped') || '{}');
+      return Object.assign(defaults, parsed || {});
+    } catch (_) {
+      return defaults;
+    }
+  }
+
   function loadInitialCoins() {
     const raw = Number(localStorage.getItem('okey_coins'));
     return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 500;
@@ -38,6 +90,9 @@
     mode: 'offline', // 'offline' | 'host' | 'guest'
     nickname: localStorage.getItem('okey_nickname') || 'Oyuncu',
     coins: loadInitialCoins(),
+    ownedItems: new Set(loadOwnedItems()),
+    equipped: loadEquippedItems(),
+    activeShopCategory: 'tables',
     lastFreeCoinAt: 0,
     treatTarget: 'all', // 'all' | number (seatIndex)
     seatTreats: {}, // seatIndex -> Array<{ id, emoji, expiresAt }>
@@ -89,7 +144,7 @@
     const ids = [
       'screen-home', 'screen-lobby', 'screen-game',
       'room-badge', 'room-code-text', 'btn-copy-code', 'btn-copy-link',
-      'coin-wallet', 'coin-balance-text', 'btn-free-coins',
+      'coin-wallet', 'coin-balance-text', 'btn-free-coins', 'btn-customize',
       'btn-rules', 'btn-sound', 'btn-leave',
       'input-nickname', 'input-room-code', 'home-status',
       'btn-start-quick', 'btn-create-room', 'btn-join-room',
@@ -108,6 +163,7 @@
       'chat-messages', 'chat-form', 'chat-input',
       'modal-result', 'result-title', 'result-subtitle', 'winning-hand-preview',
       'score-table-body', 'btn-next-round', 'btn-back-lobby',
+      'modal-customize', 'shop-coin-text', 'btn-close-customize', 'shop-tabs', 'shop-items-grid',
       'modal-rules', 'btn-close-rules'
     ];
     for (const id of ids) {
@@ -119,9 +175,11 @@
   function init() {
     cacheDom();
     dom['input-nickname'].value = state.nickname;
+    applyEquippedThemes();
     renderCoinBalance();
 
     bindMenuEvents();
+    bindShopEvents();
     bindTableEvents();
     bindNetworkEvents();
     buildEmptyRackDOM();
@@ -222,14 +280,22 @@
 
       for (let i = 0; i < state.capacity; i++) {
         if (i === 0) {
-          state.seats.push({ seatIndex: 0, name: name, type: 'human', peerId: 'local', score: state.startScore });
+          state.seats.push({
+            seatIndex: 0,
+            name: name,
+            type: 'human',
+            peerId: 'local',
+            score: state.startScore,
+            avatarId: state.equipped.avatars || 'letter'
+          });
         } else {
           state.seats.push({
             seatIndex: i,
             name: Bot.BOT_NAMES[(i - 1) % Bot.BOT_NAMES.length] + ' (Bot)',
             type: 'bot',
             peerId: null,
-            score: state.startScore
+            score: state.startScore,
+            avatarId: 'letter'
           });
         }
       }
@@ -251,9 +317,16 @@
         state.seats = [];
         for (let i = 0; i < state.capacity; i++) {
           if (i === 0) {
-            state.seats.push({ seatIndex: 0, name: name, type: 'human', peerId: 'host', score: state.startScore });
+            state.seats.push({
+              seatIndex: 0,
+              name: name,
+              type: 'human',
+              peerId: 'host',
+              score: state.startScore,
+              avatarId: state.equipped.avatars || 'letter'
+            });
           } else {
-            state.seats.push({ seatIndex: i, name: 'Boş Koltuk', type: 'empty', peerId: null, score: state.startScore });
+            state.seats.push({ seatIndex: i, name: 'Boş Koltuk', type: 'empty', peerId: null, score: state.startScore, avatarId: 'letter' });
           }
         }
         showHomeStatus('');
@@ -273,7 +346,7 @@
       dom['btn-join-room'].disabled = true;
       showHomeStatus('Odaya bağlanılıyor...');
       try {
-        const welcome = await state.net.joinRoom(code, name);
+        const welcome = await state.net.joinRoom(code, name, state.equipped.avatars || 'letter');
         state.mode = 'guest';
         state.mySeatIndex = welcome.seatIndex;
         state.capacity = welcome.lobby.capacity;
@@ -419,8 +492,14 @@
     if (dom['coin-balance-text']) {
       dom['coin-balance-text'].textContent = String(state.coins);
     }
+    if (dom['shop-coin-text']) {
+      dom['shop-coin-text'].textContent = String(state.coins);
+    }
     if (dom['treat-panel'] && !dom['treat-panel'].classList.contains('hidden')) {
       renderTreatPanel();
+    }
+    if (dom['modal-customize'] && !dom['modal-customize'].classList.contains('hidden')) {
+      renderShopItems();
     }
   }
 
@@ -522,7 +601,8 @@
           name: guestName,
           type: 'human',
           peerId: peerId,
-          score: state.seats[targetIdx].score || state.startScore
+          score: state.seats[targetIdx].score || state.startScore,
+          avatarId: getAvatarMeta(data.avatarId).id
         };
 
         state.net.sendToGuest(peerId, {
@@ -551,6 +631,11 @@
         broadcastChatMessage(seat.seatIndex, seat.name, data.text);
       } else if (data.type === 'TREAT_SEND') {
         handleHostTreatSend(seat.seatIndex, seat.name, data.treatId, data.targets);
+      } else if (data.type === 'UPDATE_AVATAR') {
+        seat.avatarId = getAvatarMeta(data.avatarId).id;
+        broadcastLobbyState();
+        if (state.authRound) syncAllViews();
+        else renderLobby();
       } else if (data.type === 'REQUEST_NEXT_ROUND') {
         if (state.authRound && (state.authRound.winnerIndex !== null || state.authRound.isDraw)) {
           if (state.matchOver) startAuthoritativeMatch(true);
@@ -629,7 +714,8 @@
         seatIndex: s.seatIndex,
         name: s.name,
         type: s.type,
-        score: s.score
+        score: s.score,
+        avatarId: s.avatarId || 'letter'
       }))
     };
   }
@@ -699,6 +785,7 @@
         name: s.name,
         type: s.type,
         score: s.score,
+        avatarId: s.avatarId || 'letter',
         tileCount: r.hands[idx].length,
         declaredCifte: r.declaredCifte[idx]
       })),
@@ -1205,6 +1292,12 @@
 
     // Bottom player (Me)
     const me = v.players[myIdx];
+    const myAv = getAvatarMeta(me.avatarId || state.equipped.avatars);
+    const myAvatarDot = dom['my-seat-info'].querySelector('.avatar-dot');
+    if (myAvatarDot) {
+      myAvatarDot.className = 'avatar-dot' + (myAv.frame ? ' ' + myAv.frame : '');
+      myAvatarDot.textContent = myAv.icon || (me.name || 'S').charAt(0).toUpperCase();
+    }
     dom['my-name-label'].textContent = me.name;
     dom['my-score-label'].textContent = me.score + ' Puan';
     dom['my-seat-info'].classList.toggle('active-turn', isMyTurn);
@@ -1266,10 +1359,12 @@
     el.classList.remove('hidden');
     el.classList.toggle('active-turn', isActive);
     el.dataset.seatIndex = String(player.seatIndex);
-    const initial = (player.name || '?').charAt(0).toUpperCase();
+    const av = getAvatarMeta(player.avatarId);
+    const badgeText = av.icon || (player.name || '?').charAt(0).toUpperCase();
+    const frameCls = av.frame ? ' ' + av.frame : '';
     const cifteHtml = player.declaredCifte ? '<span class="cifte-tag">ÇİFTE</span>' : '';
     el.innerHTML = `
-      <div class="seat-avatar">${escapeHtml(initial)}</div>
+      <div class="seat-avatar${frameCls}">${escapeHtml(badgeText)}</div>
       <div class="seat-details">
         <strong>${escapeHtml(player.name)}</strong>
         <small>${player.score} Puan</small>
@@ -2136,6 +2231,164 @@
 
     dom['btn-next-round'].textContent = v.matchOver ? 'Yeni Maç Başlat' : 'Sonraki Ele Geç';
     dom['modal-result'].classList.remove('hidden');
+  }
+
+  // --- CUSTOMIZATION SHOP (TABLES, RACKS, TILE SHAPES, AVATARS) ---
+  function getAvatarMeta(avatarId) {
+    return SHOP_CATALOG.avatars.find(a => a.id === avatarId) || SHOP_CATALOG.avatars[0];
+  }
+
+  function isShopItemOwned(category, item) {
+    if (!item || item.cost === 0) return true;
+    return state.ownedItems.has(category + ':' + item.id);
+  }
+
+  function saveShopState() {
+    localStorage.setItem('okey_owned_items', JSON.stringify(Array.from(state.ownedItems)));
+    localStorage.setItem('okey_equipped', JSON.stringify(state.equipped));
+  }
+
+  function applyEquippedThemes() {
+    const b = document.body;
+    SHOP_CATALOG.tables.forEach(t => b.classList.remove('theme-table-' + t.id));
+    SHOP_CATALOG.racks.forEach(r => b.classList.remove('theme-rack-' + r.id));
+    SHOP_CATALOG.tiles.forEach(tl => b.classList.remove('theme-tile-' + tl.id));
+
+    b.classList.add('theme-table-' + (state.equipped.tables || 'classic'));
+    b.classList.add('theme-rack-' + (state.equipped.racks || 'walnut'));
+    b.classList.add('theme-tile-' + (state.equipped.tiles || 'classic'));
+
+    // Sync avatar change live if already seated in a game or online room
+    const avId = state.equipped.avatars || 'letter';
+    if (state.mode === 'guest') {
+      state.net.sendToHost({ type: 'UPDATE_AVATAR', avatarId: avId });
+    } else if (state.seats && state.seats[state.mySeatIndex]) {
+      state.seats[state.mySeatIndex].avatarId = avId;
+      if (state.mode === 'host') broadcastLobbyState();
+      if (state.authRound) syncAllViews();
+    }
+
+    if (state.view) {
+      renderTable(state.view);
+      renderRack(state.view);
+    }
+  }
+
+  function bindShopEvents() {
+    dom['btn-customize'].addEventListener('click', () => {
+      renderShopItems();
+      dom['shop-coin-text'].textContent = String(state.coins);
+      dom['modal-customize'].classList.remove('hidden');
+    });
+
+    dom['btn-close-customize'].addEventListener('click', () => {
+      dom['modal-customize'].classList.add('hidden');
+    });
+
+    dom['modal-customize'].addEventListener('click', (e) => {
+      if (e.target === dom['modal-customize']) {
+        dom['modal-customize'].classList.add('hidden');
+      }
+    });
+
+    dom['shop-tabs'].querySelectorAll('.shop-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        dom['shop-tabs'].querySelectorAll('.shop-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.activeShopCategory = tab.dataset.cat;
+        renderShopItems();
+      });
+    });
+  }
+
+  function buildShopPreviewHTML(category, item) {
+    if (category === 'tables') {
+      return `<div class="shop-swatch-table swatch-${item.id}"></div>`;
+    }
+    if (category === 'racks') {
+      return `<div class="shop-swatch-rack swatch-${item.id}"></div>`;
+    }
+    if (category === 'tiles') {
+      return `
+        <div class="okey-tile color-red preview-tile-${item.id}" style="cursor:default;transform:none">
+          <span class="tile-num">13</span>
+          <span class="tile-dimple"></span>
+        </div>
+      `;
+    }
+    // avatars
+    const label = item.icon || (state.nickname || 'O').charAt(0).toUpperCase();
+    const frameCls = item.frame ? ' ' + item.frame : '';
+    return `<div class="seat-avatar${frameCls}" style="width:46px;height:46px;font-size:20px">${escapeHtml(label)}</div>`;
+  }
+
+  function renderShopItems() {
+    const cat = state.activeShopCategory || 'tables';
+    const items = SHOP_CATALOG[cat] || [];
+    const grid = dom['shop-items-grid'];
+    grid.innerHTML = '';
+
+    for (const item of items) {
+      const owned = isShopItemOwned(cat, item);
+      const isEquipped = state.equipped[cat] === item.id;
+
+      const card = document.createElement('div');
+      card.className = 'shop-card' + (isEquipped ? ' equipped' : '');
+
+      let btnClass = 'shop-action-btn ';
+      let btnText = '';
+      if (isEquipped) {
+        btnClass += 'btn-equipped';
+        btnText = '✓ Kullanımda';
+      } else if (owned) {
+        btnClass += 'btn-select';
+        btnText = 'Seç ve Uygula';
+      } else {
+        btnClass += 'btn-buy';
+        btnText = `🪙 ${item.cost} Coin · Satın Al`;
+      }
+
+      card.innerHTML = `
+        <div>
+          <div class="shop-preview-box">
+            ${buildShopPreviewHTML(cat, item)}
+          </div>
+          <div class="shop-card-info" style="margin-top:9px">
+            <strong>${escapeHtml(item.name)}</strong>
+            <small>${escapeHtml(item.desc)}</small>
+          </div>
+        </div>
+        <button type="button" class="${btnClass}">${btnText}</button>
+      `;
+
+      const actionBtn = card.querySelector('button');
+      actionBtn.addEventListener('click', () => {
+        if (isEquipped) return;
+        if (owned) {
+          state.equipped[cat] = item.id;
+          saveShopState();
+          AudioFX.playRackSlide();
+          applyEquippedThemes();
+          renderShopItems();
+          return;
+        }
+        // Purchase with coins
+        if (state.coins < item.cost) {
+          AudioFX.playError();
+          alert(`Bu görünüm için ${item.cost} 🪙 Coin gerekiyor (Mevcut: ${state.coins} Coin). El kazanarak veya üstteki + butonuyla ücretsiz coin toplayabilirsin!`);
+          return;
+        }
+        state.ownedItems.add(cat + ':' + item.id);
+        state.equipped[cat] = item.id;
+        saveShopState();
+        addCoins(-item.cost);
+        AudioFX.playWinFanfare();
+        applyEquippedThemes();
+        renderShopItems();
+      });
+
+      grid.appendChild(card);
+    }
   }
 
   // --- HELPERS ---

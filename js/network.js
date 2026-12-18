@@ -124,7 +124,7 @@
       });
     }
 
-    joinRoom(rawCode, nickname) {
+    joinRoom(rawCode, nickname, avatarId) {
       return new Promise((resolve, reject) => {
         if (typeof global.Peer === 'undefined') {
           reject(new Error('PeerJS kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.'));
@@ -157,7 +157,7 @@
           conn.on('open', () => {
             this.role = 'guest';
             this.roomCode = code;
-            conn.send({ type: 'JOIN_REQUEST', nickname: nickname });
+            conn.send({ type: 'JOIN_REQUEST', nickname: nickname, avatarId: avatarId || 'letter' });
           });
 
           conn.on('data', (data) => {
