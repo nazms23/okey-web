@@ -1,0 +1,155 @@
+/**
+ * Synthesized Web Audio API Tile & Table Sound Effects (Zero external assets)
+ */
+(function (global) {
+  'use strict';
+
+  let ctx = null;
+  let enabled = true;
+
+  function getCtx() {
+    if (!enabled) return null;
+    if (!ctx) {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (AudioCtx) ctx = new AudioCtx();
+    }
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  function playWoodClack(freq, duration, volume) {
+    const c = getCtx();
+    if (!c) return;
+    const now = c.currentTime;
+
+    // Short percussive woody tone
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + duration);
+
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+
+    // Crisp transient click burst
+    const bufferSize = Math.floor(c.sampleRate * 0.018);
+    const noiseBuffer = c.createBuffer(1, bufferSize, c.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+    }
+    const noise = c.createBufferSource();
+    noise.buffer = noiseBuffer;
+
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = freq * 2.1;
+    filter.Q.value = 2.2;
+
+    const nGain = c.createGain();
+    nGain.gain.setValueAtTime(volume * 0.8, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(c.destination);
+    noise.start(now);
+  }
+
+  function playRackSlide() {
+    playWoodClack(520, 0.055, 0.18);
+  }
+
+  function playDraw() {
+    playWoodClack(640, 0.065, 0.22);
+  }
+
+  function playDiscard() {
+    playWoodClack(410, 0.085, 0.28);
+  }
+
+  function playTurnChime() {
+    const c = getCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    [587.33, 880].forEach((f, idx) => {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const t0 = now + idx * 0.08;
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.12, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.23);
+    });
+  }
+
+  function playWinFanfare() {
+    const c = getCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, idx) => {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = f;
+      const t0 = now + idx * 0.09;
+      g.gain.setValueAtTime(0.16, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.36);
+    });
+  }
+
+  function playError() {
+    const c = getCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.linearRampToValueAtTime(140, now + 0.16);
+    g.gain.setValueAtTime(0.12, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  }
+
+  function toggleSound() {
+    enabled = !enabled;
+    return enabled;
+  }
+
+  function isSoundEnabled() {
+    return enabled;
+  }
+
+  global.OkeyAudio = {
+    playRackSlide,
+    playDraw,
+    playDiscard,
+    playTurnChime,
+    playWinFanfare,
+    playError,
+    toggleSound,
+    isSoundEnabled
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

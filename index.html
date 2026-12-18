@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Klasik Okey Online — 2, 3, 4 Kişilik Web Okey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- PeerJS for Serverless WebRTC P2P Multiplayer -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"
+          onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-tile">13<small>★</small></span>
+        <div>
+          <h1>KLASİK OKEY</h1>
+          <span class="subtitle">2 · 3 · 4 Kişilik · P2P Online &amp; Bot</span>
+        </div>
+      </div>
+
+      <div id="room-badge" class="room-badge hidden">
+        <span class="badge-label">ODA KODU:</span>
+        <strong id="room-code-text">------</strong>
+        <button id="btn-copy-code" class="icon-btn" title="Oda kodunu kopyala">Kopyala</button>
+        <button id="btn-copy-link" class="icon-btn" title="Davet linkini kopyala">Link</button>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-rules" class="ghost-btn" title="Kurallar ve Kısayollar">Kurallar</button>
+        <button id="btn-sound" class="ghost-btn" title="Ses Aç/Kapat">🔊 Ses</button>
+        <button id="btn-leave" class="danger-ghost-btn hidden" title="Masadan Ayrıl">Çıkış</button>
+      </div>
+    </header>
+
+    <!-- SCREEN 1: HOME / MENU -->
+    <main id="screen-home" class="screen active">
+      <div class="lobby-card">
+        <div class="hero-header">
+          <h2>Masaya Hoş Geldin</h2>
+          <p>Sunucu kurulumu olmadan doğrudan tarayıcıdan arkadaşlarınla veya akıllı botlara karşı 2, 3 ya da 4 kişilik Klasik Düz Okey oyna.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="input-nickname">Oyuncu Adın</label>
+          <input type="text" id="input-nickname" maxlength="16" placeholder="Örn: UstaOyuncu" value="Oyuncu" />
+        </div>
+
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-tab="quick">Hızlı Oyun (Botlarla)</button>
+          <button class="mode-tab" data-tab="host">Online Oda Kur</button>
+          <button class="mode-tab" data-tab="join">Odaya Katıl</button>
+        </div>
+
+        <!-- TAB: QUICK BOT GAME -->
+        <section id="tab-quick" class="tab-panel active">
+          <div class="options-grid">
+            <div class="option-box">
+              <span class="opt-label">Kişi Sayısı</span>
+              <div class="segmented" data-setting="quick-players">
+                <button data-val="2">2 Kişi</button>
+                <button data-val="3">3 Kişi</button>
+                <button data-val="4" class="active">4 Kişi</button>
+              </div>
+            </div>
+            <div class="option-box">
+              <span class="opt-label">Başlangıç Puanı</span>
+              <div class="segmented" data-setting="quick-score">
+                <button data-val="10">10</button>
+                <button data-val="20" class="active">20</button>
+                <button data-val="30">30</button>
+              </div>
+            </div>
+            <div class="option-box">
+              <span class="opt-label">Bot Zorluğu</span>
+              <div class="segmented" data-setting="quick-difficulty">
+                <button data-val="normal">Normal</button>
+                <button data-val="hard" class="active">Usta</button>
+              </div>
+            </div>
+          </div>
+          <button id="btn-start-quick" class="primary-btn lg-btn">Hemen Başla</button>
+        </section>
+
+        <!-- TAB: HOST ONLINE P2P ROOM -->
+        <section id="tab-host" class="tab-panel">
+          <div class="options-grid">
+            <div class="option-box">
+              <span class="opt-label">Masa Kapasitesi</span>
+              <div class="segmented" data-setting="host-players">
+                <button data-val="2">2 Kişi</button>
+                <button data-val="3">3 Kişi</button>
+                <button data-val="4" class="active">4 Kişi</button>
+              </div>
+            </div>
+            <div class="option-box">
+              <span class="opt-label">Başlangıç Puanı</span>
+              <div class="segmented" data-setting="host-score">
+                <button data-val="10">10</button>
+                <button data-val="20" class="active">20</button>
+                <button data-val="30">30</button>
+              </div>
+            </div>
+          </div>
+          <p class="hint-text">Odayı kurduktan sonra 6 haneli oda kodunu arkadaşlarına gönderebilir, boş kalan koltuklara istediğin kadar bot ekleyebilirsin.</p>
+          <button id="btn-create-room" class="primary-btn lg-btn">Online Oda Oluştur (P2P)</button>
+        </section>
+
+        <!-- TAB: JOIN ONLINE P2P ROOM -->
+        <section id="tab-join" class="tab-panel">
+          <div class="form-group">
+            <label for="input-room-code">6 Haneli Oda Kodu</label>
+            <input type="text" id="input-room-code" maxlength="8" placeholder="Örn: K7M4P9" class="code-input" />
+          </div>
+          <p class="hint-text">Arkadaşının paylaştığı oda kodunu girerek doğrudan tarayıcıdan tarayıcıya (WebRTC) masaya bağlan.</p>
+          <button id="btn-join-room" class="primary-btn lg-btn">Odaya Bağlan</button>
+        </section>
+
+        <div id="home-status" class="status-banner hidden"></div>
+      </div>
+    </main>
+
+    <!-- SCREEN 2: WAITING ROOM LOBBY -->
+    <main id="screen-lobby" class="screen">
+      <div class="lobby-card wide-card">
+        <div class="waiting-header">
+          <div>
+            <h2>Masa Bekleme Salonu</h2>
+            <p id="lobby-subtitle">Arkadaşların oda koduyla katılabilir veya boş koltuklara bot ekleyebilirsin.</p>
+          </div>
+          <div class="big-code-box">
+            <span>ODA KODU</span>
+            <strong id="lobby-room-code">------</strong>
+          </div>
+        </div>
+
+        <div id="lobby-seats" class="seats-list"></div>
+
+        <div class="lobby-footer">
+          <div id="lobby-host-controls" class="host-controls">
+            <button id="btn-fill-bots" class="secondary-btn">Boş Koltukları Botla Doldur</button>
+            <button id="btn-launch-online" class="primary-btn">Oyunu Başlat</button>
+          </div>
+          <div id="lobby-guest-msg" class="guest-wait-msg hidden">
+            Masa sahibinin oyunu başlatması bekleniyor...
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- SCREEN 3: GAME TABLE -->
+    <main id="screen-game" class="screen">
+      <div class="table-layout">
+        <!-- FELT TABLE AREA -->
+        <div id="felt-table" class="felt-table players-4">
+          <!-- Opponent Seats (dynamically positioned for 2, 3, 4 players) -->
+          <div id="seat-top" class="table-seat seat-top hidden"></div>
+          <div id="seat-left" class="table-seat seat-left hidden"></div>
+          <div id="seat-right" class="table-seat seat-right hidden"></div>
+
+          <!-- Discard Piles Around the Table -->
+          <div id="discard-top-left" class="discard-zone pos-top-left hidden" data-pile="tl">
+            <span class="zone-caption">Atılan</span>
+            <div class="pile-slot"></div>
+          </div>
+          <div id="discard-top-right" class="discard-zone pos-top-right hidden" data-pile="tr">
+            <span class="zone-caption">Atılan</span>
+            <div class="pile-slot"></div>
+          </div>
+          <div id="discard-bottom-left" class="discard-zone pos-bottom-left" data-pile="draw-discard" title="Soldan taş al">
+            <span class="zone-caption">Soldan Al</span>
+            <div class="pile-slot"></div>
+          </div>
+          <div id="discard-bottom-right" class="discard-zone pos-bottom-right" data-pile="my-discard" title="Taşı buraya sürükleyip at">
+            <span class="zone-caption">Sağa Taş At</span>
+            <div class="pile-slot"></div>
+          </div>
+
+          <!-- CENTER: Gosterge, Deck, Finish Dropzone, Turn Info -->
+          <div class="table-center">
+            <div class="center-cards">
+              <!-- Gosterge Tile -->
+              <div class="center-stack">
+                <span class="stack-label">Gösterge</span>
+                <div id="gosterge-slot" class="center-tile-slot"></div>
+              </div>
+
+              <!-- Draw Pile -->
+              <div class="center-stack">
+                <span class="stack-label">Ortadan Çek</span>
+                <button id="deck-pile" class="deck-pile" title="Ortadan taş çek">
+                  <span id="deck-count" class="deck-count">0</span>
+                </button>
+              </div>
+
+              <!-- Finish Drop Zone (Bitir) -->
+              <div class="center-stack">
+                <span class="stack-label">Eli Bitir</span>
+                <div id="finish-dropzone" class="finish-dropzone" title="15. son taşını buraya sürükleyerek eli bitir">
+                  <span>BİTİR</span>
+                  <small>15. Taşı Bırak</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="okey-info-pill">
+              <span id="round-label">El 1</span>
+              <span class="dot">•</span>
+              <span>Okey: <strong id="okey-indicator-text">-</strong></span>
+              <span class="dot">•</span>
+              <span id="turn-status-text">Hazırlanıyor...</span>
+            </div>
+          </div>
+
+          <!-- Floating Action Notification / Speech Bubbles -->
+          <div id="table-toast" class="table-toast hidden"></div>
+        </div>
+
+        <!-- BOTTOM PLAYER AREA: Info + Action Bar + 2-Row Wooden Rack -->
+        <div class="player-dock">
+          <div class="rack-toolbar">
+            <div id="my-seat-info" class="my-seat-badge">
+              <span class="avatar-dot">S</span>
+              <div>
+                <strong id="my-name-label">Sen</strong>
+                <small id="my-score-label">20 Puan</small>
+              </div>
+              <span id="my-cifte-badge" class="cifte-tag hidden">ÇİFTE (x2)</span>
+            </div>
+
+            <div class="rack-actions">
+              <button id="btn-sort-runs" class="tool-btn" title="Seri ve perlere göre otomatik diz">Seri Diz</button>
+              <button id="btn-sort-pairs" class="tool-btn" title="Çiftlere göre otomatik diz">Çift Diz</button>
+              <button id="btn-flip-okey" class="tool-btn" title="Istakadaki Okey taşlarını ters çevir / göster">Okey Gizle</button>
+              <button id="btn-gosterge" class="tool-btn accent-btn hidden" title="Gösterge taşını göstererek rakiplerden 1 puan düş!">Gösterge (+1)</button>
+              <button id="btn-cifte-declare" class="tool-btn accent-btn hidden" title="Çifte gittiğini ilan et (Ceza/Ödül 2 kat)">Çifte Git (x2)</button>
+              <button id="btn-discard-selected" class="tool-btn primary-tool-btn" disabled title="Seçili taşı sağa at">Taş At</button>
+              <button id="btn-finish-selected" class="tool-btn finish-tool-btn" disabled title="Seçili taşı atarak eli bitir">Eli Bitir!</button>
+            </div>
+
+            <!-- Quick Chat / Emoji Popover Toggle -->
+            <div class="chat-widget">
+              <button id="btn-toggle-chat" class="tool-btn" title="Sohbet ve Hızlı Mesaj">💬 Sohbet <span id="chat-unread" class="unread-dot hidden"></span></button>
+            </div>
+          </div>
+
+          <!-- WOODEN RACK (ISTAKA): 2 Rows x 15 Slots = 30 Slots -->
+          <div class="wooden-rack" id="wooden-rack">
+            <div class="rack-row" id="rack-row-0" data-row="0"></div>
+            <div class="rack-divider"></div>
+            <div class="rack-row" id="rack-row-1" data-row="1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SLIDE-OUT CHAT PANEL -->
+      <aside id="chat-panel" class="chat-panel hidden">
+        <div class="chat-header">
+          <strong>Masa Sohbeti</strong>
+          <button id="btn-close-chat" class="icon-btn">✕</button>
+        </div>
+        <div class="quick-phrases">
+          <button data-msg="İyi oyunlar! 👋">İyi oyunlar!</button>
+          <button data-msg="Hadi seri dönelim ⚡">Seri dön!</button>
+          <button data-msg="Okey bende 😉">Okey bende 😉</button>
+          <button data-msg="Eyvah taş gelmiyor 😅">Taş gelmiyor</button>
+          <button data-msg="Güzel eldi 👏">Güzel el 👏</button>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <form id="chat-form" class="chat-form">
+          <input type="text" id="chat-input" maxlength="120" placeholder="Mesaj yaz..." autocomplete="off" />
+          <button type="submit" class="primary-btn sm-btn">Gönder</button>
+        </form>
+      </aside>
+    </main>
+
+    <!-- MODAL: ROUND / MATCH RESULT -->
+    <div id="modal-result" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <h2 id="result-title">El Bitti!</h2>
+        <p id="result-subtitle" class="result-subtitle"></p>
+
+        <div id="winning-hand-preview" class="winning-hand-preview"></div>
+
+        <table class="score-table">
+          <thead>
+            <tr>
+              <th>Oyuncu</th>
+              <th>Bu El</th>
+              <th>Kalan Puan</th>
+            </tr>
+          </thead>
+          <tbody id="score-table-body"></tbody>
+        </table>
+
+        <div class="modal-actions">
+          <button id="btn-next-round" class="primary-btn">Sonraki Ele Geç</button>
+          <button id="btn-back-lobby" class="ghost-btn">Ana Menü</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: RULES -->
+    <div id="modal-rules" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header-row">
+          <h2>Klasik Düz Okey Kuralları &amp; Kontroller</h2>
+          <button id="btn-close-rules" class="icon-btn">✕</button>
+        </div>
+        <div class="rules-content">
+          <ul>
+            <li><strong>2, 3 veya 4 Kişi:</strong> Masada seçilen kişi sayısına göre oynanır. Sıra <em>sağdan</em> (saat yönünün tersine) ilerler: soldaki oyuncunun attığı taşı alabilir veya ortadan çekebilir, tur sonunda sağa taş atarsın.</li>
+            <li><strong>Gösterge ve Okey:</strong> Gösterge taşının aynı renkteki bir üst sayısı <strong>Okey</strong> (joker) olur (13'ün üstü 1'dir). İki adet <strong>Sahte Okey (★)</strong> ise gerçek Okey taşının kendi sayı ve rengi yerine geçer.</li>
+            <li><strong>Normal Bitme (Per/Seri):</strong> Elindeki 15 taştan 14'ü en az 3'lü geçerli gruplar (aynı sayının farklı renkleri <code>7-7-7</code> veya aynı rengin ardışık sayıları <code>4-5-6</code>, <code>12-13-1</code>) oluşturduğunda 15. taşı <strong>BİTİR</strong> alanına bırakarak veya seçip <strong>Eli Bitir!</strong> butonuna basarak kazanırsın. (<code>13-1-2</code> geçersizdir).</li>
+            <li><strong>Çifte Bitme:</strong> 14 taşın 7 çift (aynı renk ve aynı sayıdan ikişer taş) olduğunda bitirirsen rakiplerden iki kat puan düşer.</li>
+            <li><strong>Puanlama:</strong> Normal bitiş <strong>-2</strong>, Çifte bitiş veya son taş olarak Okey atarak bitiş <strong>-4</strong>, hem Çifte hem Okey atarak bitiş <strong>-8</strong> puan düşürür. İlk turda Gösterge gösteren rakiplerden <strong>-1</strong> puan düşürür.</li>
+            <li><strong>Kontroller:</strong> Taşları ıstakada sürükleyip bırakabilir, çekmek için orta desteye / soldaki taşa tıklayabilir ya da ıstakana sürükleyebilirsin. İstersen taşa tıklayıp seçerek <strong>Taş At</strong> veya <strong>Eli Bitir!</strong> butonlarını da kullanabilirsin.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular Game Scripts (works on both HTTP servers and local file://) -->
+  <script src="js/audio.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/bot.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
