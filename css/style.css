@@ -1472,6 +1472,8 @@ button:disabled {
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   padding: 12px;
+  max-height: 310px;
+  overflow-y: auto;
 }
 
 .treat-item-btn {
@@ -1682,8 +1684,8 @@ button:disabled {
 
 .shop-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
   background: rgba(0, 0, 0, 0.32);
   padding: 5px;
   border-radius: 12px;
@@ -2060,4 +2062,404 @@ body.theme-tile-royal .deck-pile {
   color: #fef3c7 !important;
   border: 2px solid #fb923c !important;
   box-shadow: 0 0 14px rgba(249, 115, 22, 0.75);
+}
+
+.avatar-frame-electric {
+  background: linear-gradient(135deg, #311068, #2563eb) !important;
+  color: #e0f2fe !important;
+  border: 2px solid #a855f7 !important;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.8);
+}
+
+.avatar-frame-diamond {
+  background: linear-gradient(135deg, #e0f2fe, #c084fc, #fde68a) !important;
+  color: #0f172a !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.85);
+}
+
+/* =====================================================
+   NEW EXPANDED TABLES, RACKS, TILES & EFFECTS
+   ===================================================== */
+/* Extra Tables */
+body.theme-table-picnic {
+  background: radial-gradient(circle at center, #2d3a1e 0%, #10170a 100%);
+}
+body.theme-table-picnic .felt-table,
+.shop-swatch-table.swatch-picnic {
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.08) 0px, rgba(0,0,0,0.08) 2px, transparent 2px, transparent 26px),
+    radial-gradient(ellipse at center, #8c5a32 0%, #6b411f 62%, #4a2a12 100%);
+  border-color: #2f1a09;
+}
+
+body.theme-table-amethyst {
+  background: radial-gradient(circle at center, #28143b 0%, #0d0614 100%);
+}
+body.theme-table-amethyst .felt-table,
+.shop-swatch-table.swatch-amethyst {
+  background: radial-gradient(ellipse at center, #58287f 0%, #3b1759 60%, #200a33 100%);
+  border-color: #2d1247;
+  box-shadow: inset 0 0 50px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(216, 180, 254, 0.3), 0 14px 32px rgba(0,0,0,0.6);
+}
+
+body.theme-table-dragon {
+  background: radial-gradient(circle at center, #2e0d0d 0%, #0f0303 100%);
+}
+body.theme-table-dragon .felt-table,
+.shop-swatch-table.swatch-dragon {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.12) 0%, transparent 52%),
+    radial-gradient(ellipse at center, #991b1b 0%, #630d0d 60%, #360505 100%);
+  border-color: #b45309;
+  box-shadow: inset 0 0 45px rgba(0,0,0,0.65), inset 0 0 0 2.5px rgba(251, 191, 36, 0.5), 0 14px 32px rgba(0,0,0,0.65);
+}
+
+body.theme-table-bosphorus {
+  background: radial-gradient(circle at center, #0c192c 0%, #03070e 100%);
+}
+body.theme-table-bosphorus .felt-table,
+.shop-swatch-table.swatch-bosphorus {
+  background:
+    radial-gradient(circle at 25% 30%, rgba(255,255,255,0.12) 0px, transparent 2px),
+    radial-gradient(circle at 75% 25%, rgba(255,255,255,0.1) 0px, transparent 2px),
+    radial-gradient(ellipse at center, #1e3a5f 0%, #0f233d 58%, #071221 100%);
+  border-color: #475569;
+  box-shadow: inset 0 0 45px rgba(0,0,0,0.65), inset 0 0 0 2px rgba(148, 163, 184, 0.45), 0 14px 32px rgba(0,0,0,0.65);
+}
+
+body.theme-table-goldpalace {
+  background: radial-gradient(circle at center, #33270d 0%, #120d04 100%);
+}
+body.theme-table-goldpalace .felt-table,
+.shop-swatch-table.swatch-goldpalace {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 225, 130, 0.06) 0px, rgba(255, 225, 130, 0.06) 2px, transparent 2px, transparent 16px),
+    radial-gradient(ellipse at center, #785516 0%, #52380b 60%, #2e1e04 100%);
+  border-color: #d97706;
+  box-shadow: inset 0 0 50px rgba(0,0,0,0.65), inset 0 0 0 3px #fde047, 0 0 30px rgba(234, 179, 8, 0.25);
+}
+
+/* Extra Racks */
+body.theme-rack-bamboo .wooden-rack,
+.shop-swatch-rack.swatch-bamboo {
+  background:
+    repeating-linear-gradient(90deg, rgba(90, 70, 30, 0.14) 0px, rgba(90, 70, 30, 0.14) 3px, transparent 3px, transparent 62px),
+    linear-gradient(180deg, #d8c686 0%, #bca660 50%, #94803e 100%);
+  border-color: #6c5b24;
+}
+
+body.theme-rack-olive .wooden-rack,
+.shop-swatch-rack.swatch-olive {
+  background: linear-gradient(180deg, #8b7d4b 0%, #685c32 50%, #463d1e 100%);
+  border-color: #2f2912;
+}
+
+body.theme-rack-carbon .wooden-rack,
+.shop-swatch-rack.swatch-carbon {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 3px, transparent 3px, transparent 8px),
+    linear-gradient(180deg, #27272a 0%, #18181b 52%, #09090b 100%);
+  border-color: #ef4444;
+}
+body.theme-rack-carbon .rack-divider {
+  background: linear-gradient(90deg, #7f1d1d, #ef4444, #7f1d1d);
+}
+
+body.theme-rack-ice .wooden-rack,
+.shop-swatch-rack.swatch-ice {
+  background: linear-gradient(180deg, rgba(125, 211, 252, 0.34) 0%, rgba(56, 189, 248, 0.22) 50%, rgba(14, 116, 144, 0.36) 100%);
+  border-color: #7dd3fc;
+  backdrop-filter: blur(8px);
+}
+body.theme-rack-ice .rack-divider {
+  background: linear-gradient(90deg, #38bdf8, #e0f2fe, #38bdf8);
+}
+
+body.theme-rack-sultan .wooden-rack,
+.shop-swatch-rack.swatch-sultan {
+  background: linear-gradient(180deg, #115e40 0%, #0a402b 52%, #052619 100%);
+  border-color: #facc15;
+  box-shadow: inset 0 2px 6px rgba(250, 204, 21, 0.35), 0 12px 26px rgba(0,0,0,0.65);
+}
+body.theme-rack-sultan .rack-divider {
+  background: linear-gradient(90deg, #a16207, #fef08a, #a16207);
+}
+
+/* Extra Tiles */
+body.theme-tile-octagon .okey-tile,
+.okey-tile.preview-tile-octagon {
+  border-radius: 4px;
+  clip-path: polygon(16% 0%, 84% 0%, 100% 14%, 100% 86%, 84% 100%, 16% 100%, 0% 86%, 0% 14%);
+  background: linear-gradient(180deg, #fffaf0 0%, #e4d5b7 100%);
+}
+
+body.theme-tile-quartz .okey-tile,
+.okey-tile.preview-tile-quartz {
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fff1f5 0%, #fbd5e2 100%);
+  border-color: #f4afC8;
+  box-shadow: 0 3px 0 #d68aa7, 0 5px 10px rgba(0,0,0,0.38);
+}
+
+body.theme-tile-jade .okey-tile,
+.okey-tile.preview-tile-jade {
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ecfdf5 0%, #bbf7d0 100%);
+  border-color: #6ee7b7;
+  box-shadow: 0 3px 0 #34d399, 0 5px 10px rgba(0,0,0,0.4);
+}
+
+body.theme-tile-cyber .okey-tile,
+.okey-tile.preview-tile-cyber {
+  border-radius: 6px;
+  background: linear-gradient(180deg, #0f172a 0%, #090d16 100%);
+  border: 1.5px solid #2dd4bf;
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.35), 0 3px 0 #0d9488;
+}
+body.theme-tile-cyber .color-red .tile-num,
+.okey-tile.preview-tile-cyber.color-red .tile-num { color: #fb7185; text-shadow: 0 0 8px rgba(251,113,133,0.6); }
+body.theme-tile-cyber .color-yellow .tile-num { color: #facc15; text-shadow: 0 0 8px rgba(250,204,21,0.6); }
+body.theme-tile-cyber .color-blue .tile-num { color: #38bdf8; text-shadow: 0 0 8px rgba(56,189,248,0.6); }
+body.theme-tile-cyber .color-black .tile-num { color: #e2e8f0; text-shadow: 0 0 8px rgba(226,232,240,0.5); }
+
+body.theme-tile-diamond .okey-tile,
+.okey-tile.preview-tile-diamond {
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 48%, #f3e8ff 100%);
+  border: 1.5px solid #c084fc;
+  box-shadow: 0 3px 0 #93c5fd, 0 0 12px rgba(192, 132, 252, 0.4);
+}
+body.theme-tile-diamond .okey-tile .tile-dimple,
+.okey-tile.preview-tile-diamond .tile-dimple {
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+
+/* Throw / Discard Particle Burst Effects */
+.discard-fx-burst {
+  position: fixed;
+  pointer-events: none;
+  z-index: 85;
+  font-size: 26px;
+  animation: fxBurstAnim 0.65s ease-out forwards;
+}
+
+@keyframes fxBurstAnim {
+  0%   { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
+  100% { transform: translate(-50%, -95%) scale(1.65); opacity: 0; }
+}
+
+/* =====================================================
+   INTERACTIVE CONSUMABLE TREATS (CLICK TO DRINK / EAT)
+   ===================================================== */
+.interactive-treat-item {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 2px 5px 3px;
+  border-radius: 8px;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.interactive-treat-item.mine-clickable {
+  cursor: pointer;
+  border-color: rgba(245, 185, 66, 0.55);
+}
+
+.interactive-treat-item.mine-clickable:hover {
+  transform: scale(1.14) translateY(-2px);
+  background: rgba(245, 185, 66, 0.22);
+}
+
+.interactive-treat-item .t-icon {
+  font-size: 17px;
+  line-height: 1.1;
+}
+
+.treat-level-bar {
+  width: 20px;
+  height: 3.5px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.treat-level-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #34d399);
+  transition: width 0.22s ease;
+}
+
+.consume-pop {
+  position: fixed;
+  pointer-events: none;
+  z-index: 90;
+  background: rgba(15, 28, 22, 0.94);
+  border: 1px solid #f5b942;
+  color: #fef3c7;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  animation: consumeFloat 0.85s ease-out forwards;
+}
+
+@keyframes consumeFloat {
+  0%   { transform: translate(-50%, 0) scale(0.85); opacity: 1; }
+  100% { transform: translate(-50%, -36px) scale(1.05); opacity: 0; }
+}
+
+/* =====================================================
+   101 OKEY TABLE MELDS BOARD, 16-COL RACK & GUIDE TABS
+   ===================================================== */
+.wooden-rack.rack-16 .rack-row {
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+}
+
+.felt-table.mode-101 .table-center {
+  top: 68%;
+}
+
+.board-101-melds {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(76%, 680px);
+  max-height: 36%;
+  overflow-y: auto;
+  background: rgba(8, 22, 16, 0.52);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  padding: 7px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 7px;
+  z-index: 6;
+}
+
+.board-101-empty {
+  width: 100%;
+  text-align: center;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+  padding: 6px 0;
+}
+
+.table-meld-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  padding: 3px 5px;
+  border-radius: 8px;
+  position: relative;
+  transition: all 0.15s ease;
+}
+
+.table-meld-chip .okey-tile {
+  width: 26px;
+  height: 38px;
+  border-radius: 4px;
+  padding: 2px 1px 3px;
+  box-shadow: 0 2px 0 #bfb093;
+  cursor: default;
+}
+
+.table-meld-chip .okey-tile:hover {
+  transform: none;
+}
+
+.table-meld-chip .okey-tile .tile-num {
+  font-size: 14px;
+}
+
+.table-meld-chip .okey-tile .tile-dimple {
+  width: 6px;
+  height: 6px;
+}
+
+.table-meld-chip.can-process {
+  border-color: var(--success);
+  background: rgba(45, 212, 191, 0.22);
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.55);
+  cursor: pointer;
+}
+
+.table-meld-chip.can-process:hover {
+  transform: scale(1.06);
+}
+
+.badge-101-calc {
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #e2e8f0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.badge-101-calc.ready {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #34d399;
+  color: #6ee7b7;
+}
+
+.inline-help-btn {
+  background: rgba(245, 185, 66, 0.18);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  color: #fde68a;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-left: 6px;
+}
+
+.inline-help-btn:hover {
+  background: rgba(245, 185, 66, 0.32);
+}
+
+.rules-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.32);
+  padding: 5px;
+  border-radius: 11px;
+  margin-bottom: 14px;
+}
+
+.rules-tab {
+  background: transparent;
+  color: var(--text-muted);
+  padding: 8px 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rules-tab.active {
+  background: rgba(245, 185, 66, 0.2);
+  color: var(--accent);
+  border: 1px solid rgba(245, 185, 66, 0.4);
+}
+
+.guide-highlight {
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.4);
+  color: #fef3c7;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-bottom: 12px;
 }

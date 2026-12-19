@@ -19,7 +19,7 @@
       <div class="brand">
         <span class="brand-tile">13<small>★</small></span>
         <div>
-          <h1>KLASİK OKEY</h1>
+          <h1>KLASİK &amp; 101 OKEY</h1>
           <span class="subtitle">2 · 3 · 4 Kişilik · P2P Online &amp; Bot</span>
         </div>
       </div>
@@ -67,6 +67,13 @@
         <section id="tab-quick" class="tab-panel active">
           <div class="options-grid">
             <div class="option-box">
+              <span class="opt-label">Oyun Modu <button type="button" id="btn-how-101-quick" class="inline-help-btn">101 Nasıl Oynanır?</button></span>
+              <div class="segmented" data-setting="quick-gametype">
+                <button data-val="classic" class="active">Klasik Okey</button>
+                <button data-val="101">101 Okey</button>
+              </div>
+            </div>
+            <div class="option-box">
               <span class="opt-label">Kişi Sayısı</span>
               <div class="segmented" data-setting="quick-players">
                 <button data-val="2">2 Kişi</button>
@@ -74,12 +81,20 @@
                 <button data-val="4" class="active">4 Kişi</button>
               </div>
             </div>
-            <div class="option-box">
+            <div class="option-box" id="box-quick-score">
               <span class="opt-label">Başlangıç Puanı</span>
               <div class="segmented" data-setting="quick-score">
                 <button data-val="10">10</button>
                 <button data-val="20" class="active">20</button>
                 <button data-val="30">30</button>
+              </div>
+            </div>
+            <div class="option-box hidden" id="box-quick-rounds">
+              <span class="opt-label">101 El Sayısı</span>
+              <div class="segmented" data-setting="quick-rounds">
+                <button data-val="1">Tek El</button>
+                <button data-val="3" class="active">3 El</button>
+                <button data-val="5">5 El</button>
               </div>
             </div>
             <div class="option-box">
@@ -97,6 +112,13 @@
         <section id="tab-host" class="tab-panel">
           <div class="options-grid">
             <div class="option-box">
+              <span class="opt-label">Oyun Modu <button type="button" id="btn-how-101-host" class="inline-help-btn">101 Nasıl Oynanır?</button></span>
+              <div class="segmented" data-setting="host-gametype">
+                <button data-val="classic" class="active">Klasik Okey</button>
+                <button data-val="101">101 Okey</button>
+              </div>
+            </div>
+            <div class="option-box">
               <span class="opt-label">Masa Kapasitesi</span>
               <div class="segmented" data-setting="host-players">
                 <button data-val="2">2 Kişi</button>
@@ -104,12 +126,20 @@
                 <button data-val="4" class="active">4 Kişi</button>
               </div>
             </div>
-            <div class="option-box">
+            <div class="option-box" id="box-host-score">
               <span class="opt-label">Başlangıç Puanı</span>
               <div class="segmented" data-setting="host-score">
                 <button data-val="10">10</button>
                 <button data-val="20" class="active">20</button>
                 <button data-val="30">30</button>
+              </div>
+            </div>
+            <div class="option-box hidden" id="box-host-rounds">
+              <span class="opt-label">101 El Sayısı</span>
+              <div class="segmented" data-setting="host-rounds">
+                <button data-val="1">Tek El</button>
+                <button data-val="3" class="active">3 El</button>
+                <button data-val="5">5 El</button>
               </div>
             </div>
           </div>
@@ -187,7 +217,9 @@
             <div class="pile-slot"></div>
           </div>
 
-          <!-- CENTER: Gosterge, Deck, Finish Dropzone, Turn Info -->
+          <!-- CENTER: 101 Table Melds (when in 101 mode) + Gosterge, Deck, Finish Dropzone, Turn Info -->
+          <div id="board-101-melds" class="board-101-melds hidden" title="Açılan Perler — Elini açtıktan sonra ıstakadan taş seçip buradaki serilere tıklayarak işleyebilirsin"></div>
+
           <div class="table-center">
             <div class="center-cards">
               <!-- Gosterge Tile -->
@@ -204,12 +236,12 @@
                 </button>
               </div>
 
-              <!-- Finish Drop Zone (Bitir) -->
-              <div class="center-stack">
+              <!-- Finish Drop Zone (Bitir - Classic Mode) -->
+              <div id="finish-stack-wrap" class="center-stack">
                 <span class="stack-label">Eli Bitir</span>
-                <div id="finish-dropzone" class="finish-dropzone" title="15. son taşını buraya sürükleyerek eli bitir">
+                <div id="finish-dropzone" class="finish-dropzone" title="Son taşını buraya sürükleyerek eli bitir">
                   <span>BİTİR</span>
-                  <small>15. Taşı Bırak</small>
+                  <small>Son Taşı Bırak</small>
                 </div>
               </div>
             </div>
@@ -244,11 +276,15 @@
             </div>
 
             <div class="rack-actions">
+              <span id="badge-101-calc" class="badge-101-calc hidden">Seri: 0 / 101</span>
               <button id="btn-sort-runs" class="tool-btn" title="Seri ve perlere göre otomatik diz">Seri Diz</button>
               <button id="btn-sort-pairs" class="tool-btn" title="Çiftlere göre otomatik diz">Çift Diz</button>
               <button id="btn-flip-okey" class="tool-btn" title="Istakadaki Okey taşlarını ters çevir / göster">Okey Gizle</button>
-              <button id="btn-gosterge" class="tool-btn accent-btn hidden" title="Gösterge taşını göstererek rakiplerden 1 puan düş!">Gösterge (+1)</button>
+              <button id="btn-gosterge" class="tool-btn accent-btn hidden" title="Gösterge taşını göster!">Gösterge</button>
               <button id="btn-cifte-declare" class="tool-btn accent-btn hidden" title="Çifte gittiğini ilan et (Ceza/Ödül 2 kat)">Çifte Git (x2)</button>
+              <button id="btn-101-open-series" class="tool-btn finish-tool-btn hidden" title="101+ puanlık perlerini masaya aç!">Seri Aç (101+)</button>
+              <button id="btn-101-open-pairs" class="tool-btn accent-btn hidden" title="En az 5 çiftini masaya aç (x2)">Çift Aç (5+)</button>
+              <button id="btn-101-lay-more" class="tool-btn accent-btn hidden" title="Elindeki yeni perleri veya işlek taşları masaya indir">Per İndir / İşle</button>
               <button id="btn-discard-selected" class="tool-btn primary-tool-btn" disabled title="Seçili taşı sağa at">Taş At</button>
               <button id="btn-finish-selected" class="tool-btn finish-tool-btn" disabled title="Seçili taşı atarak eli bitir">Eli Bitir!</button>
             </div>
@@ -344,31 +380,66 @@
         </div>
 
         <div class="shop-tabs" id="shop-tabs">
-          <button type="button" class="shop-tab active" data-cat="tables">🟩 Masa &amp; Arka Plan</button>
+          <button type="button" class="shop-tab active" data-cat="tables">🟩 Masa</button>
           <button type="button" class="shop-tab" data-cat="racks">🪵 Istaka</button>
-          <button type="button" class="shop-tab" data-cat="tiles">🀄 Taş Şekli &amp; Stili</button>
-          <button type="button" class="shop-tab" data-cat="avatars">👑 Avatar &amp; Çerçeve</button>
+          <button type="button" class="shop-tab" data-cat="tiles">🀄 Taşlar</button>
+          <button type="button" class="shop-tab" data-cat="avatars">👑 Avatar</button>
+          <button type="button" class="shop-tab" data-cat="effects">✨ Efektler</button>
         </div>
 
         <div id="shop-items-grid" class="shop-items-grid"></div>
       </div>
     </div>
 
-    <!-- MODAL: RULES -->
+    <!-- MODAL: RULES (KLASİK & 101 NASIL OYNANIR) -->
     <div id="modal-rules" class="modal-backdrop hidden">
-      <div class="modal-card">
+      <div class="modal-card shop-modal-card">
         <div class="modal-header-row">
-          <h2>Klasik Düz Okey Kuralları &amp; Kontroller</h2>
+          <h2>📖 Oyun Kuralları &amp; Nasıl Oynanır?</h2>
           <button id="btn-close-rules" class="icon-btn">✕</button>
         </div>
-        <div class="rules-content">
+
+        <div class="rules-tabs" id="rules-tabs">
+          <button type="button" class="rules-tab active" data-rtab="classic">Klasik Düz Okey</button>
+          <button type="button" class="rules-tab" data-rtab="101">101 Okey Nasıl Oynanır?</button>
+          <button type="button" class="rules-tab" data-rtab="kahve">☕ İkram &amp; Yeme-İçme</button>
+        </div>
+
+        <!-- TAB 1: KLASİK OKEY -->
+        <div id="rules-panel-classic" class="rules-content">
           <ul>
-            <li><strong>2, 3 veya 4 Kişi:</strong> Masada seçilen kişi sayısına göre oynanır. Sıra <em>sağdan</em> (saat yönünün tersine) ilerler: soldaki oyuncunun attığı taşı alabilir veya ortadan çekebilir, tur sonunda sağa taş atarsın.</li>
-            <li><strong>Gösterge ve Okey:</strong> Gösterge taşının aynı renkteki bir üst sayısı <strong>Okey</strong> (joker) olur (13'ün üstü 1'dir). İki adet <strong>Sahte Okey (★)</strong> ise gerçek Okey taşının kendi sayı ve rengi yerine geçer.</li>
-            <li><strong>Normal Bitme (Per/Seri):</strong> Elindeki 15 taştan 14'ü en az 3'lü geçerli gruplar (aynı sayının farklı renkleri <code>7-7-7</code> veya aynı rengin ardışık sayıları <code>4-5-6</code>, <code>12-13-1</code>) oluşturduğunda 15. taşı <strong>BİTİR</strong> alanına bırakarak veya seçip <strong>Eli Bitir!</strong> butonuna basarak kazanırsın. (<code>13-1-2</code> geçersizdir).</li>
-            <li><strong>Çifte Bitme:</strong> 14 taşın 7 çift (aynı renk ve aynı sayıdan ikişer taş) olduğunda bitirirsen rakiplerden iki kat puan düşer.</li>
-            <li><strong>Puanlama:</strong> Normal bitiş <strong>-2</strong>, Çifte bitiş veya son taş olarak Okey atarak bitiş <strong>-4</strong>, hem Çifte hem Okey atarak bitiş <strong>-8</strong> puan düşürür. İlk turda Gösterge gösteren rakiplerden <strong>-1</strong> puan düşürür.</li>
-            <li><strong>Kontroller:</strong> Taşları ıstakada sürükleyip bırakabilir, çekmek için orta desteye / soldaki taşa tıklayabilir ya da ıstakana sürükleyebilirsin. İstersen taşa tıklayıp seçerek <strong>Taş At</strong> veya <strong>Eli Bitir!</strong> butonlarını da kullanabilirsin.</li>
+            <li><strong>Dağıtım &amp; Yön:</strong> Oyunculara 14, oyuna başlayana 15 taş dağıtılır. Sıra sağdan (saat yönünün tersine) döner: <em>soldaki oyuncunun attığını alabilir veya ortadan çekebilir, tur sonunda sağa taş atarsın.</em></li>
+            <li><strong>Gösterge ve Okey:</strong> Açık duran Gösterge taşının aynı renkteki bir üst sayısı <strong>Okey</strong> (joker) olur (13'ün üstü 1'dir). İki adet <strong>Sahte Okey (★)</strong> ise gerçek Okey taşının kendi sayı ve rengi yerine geçer.</li>
+            <li><strong>Normal Bitme (Per/Seri):</strong> Elindeki 15 taştan 14'ü en az 3'lü geçerli gruplar (aynı sayının farklı renkleri <code>7-7-7</code> veya aynı rengin ardışık sayıları <code>4-5-6</code>, <code>12-13-1</code>) oluşturduğunda 15. son taşı <strong>BİTİR</strong> alanına sürükleyerek kazanırsın.</li>
+            <li><strong>Çifte Bitme &amp; Puanlama:</strong> 14 taşın 7 çift olduğunda bitirirsen (veya son taş olarak Okey atarsan) rakiplerden iki kat puan düşer: Normal <strong>-2</strong>, Çifte veya Okey atarak <strong>-4</strong>, Çifte + Okey <strong>-8</strong>.</li>
+          </ul>
+        </div>
+
+        <!-- TAB 2: 101 OKEY NASIL OYNANIR -->
+        <div id="rules-panel-101" class="rules-content hidden">
+          <div class="guide-highlight">
+            <strong>Kısa Özet:</strong> 101 Okey'de amaç elindeki perleri masaya açıp taşlarını eriterek <strong>en az ceza puanında kalmaktır!</strong> (En düşük puanlı oyuncu maçı kazanır).
+          </div>
+          <ul>
+            <li><strong>1. Kaç Taşla Başlanır?</strong> Herkese <strong>21 taş</strong>, ilk başlayana <strong>22 taş</strong> dağıtılır. Her tur taş çekip (22 taş olur) sonunda sağa 1 taş atılır.</li>
+            <li><strong>2. Seri Açma (101 Barajı Nedir?):</strong> Istakandaki geçerli perlerin (en az 3'lü aynı renk sıralı <code>Kırmızı 10-11-12</code> veya farklı renk aynı sayı <code>Mavi 9 - Sarı 9 - Siyah 9</code>) üzerindeki <strong>sayıların toplamı en az 101</strong> olduğunda <strong>Seri Aç (101+)</strong> butonuna basarak perlerini masaya indirirsin!
+              <br/><em>Örnek Hesap:</em> <code>10+11+12 = 33</code> + <code>9+9+9 = 27</code> + <code>11+12+13+13? Hayır: 10+11+12+13 = 46</code> → Toplam <code>33 + 27 + 46 = 106 Puan</code> (101'i geçtiği için açılabilir! Alt bardaki sayaç senin için otomatik hesaplar).</li>
+            <li><strong>3. Çift Açma (5 Çift):</strong> Puan toplamın 101 olmasa bile elinde <strong>en az 5 çift</strong> (aynı renk ve aynı sayıdan ikişer taş) varsa <strong>Çift Aç (5+)</strong> diyerek elini açabilirsin! Ancak çift açarsan el sonunda kalan taşlarının cezası <strong>2 kat</strong> yazılır.</li>
+            <li><strong>4. El Açtıktan Sonra &amp; İşleme (İşlek Taş):</strong> Elini bir kez masaya açtıktan sonra sonraki turlarda:
+              <br/>• Puan barajı olmadan elindeki yeni 3'lü perleri <strong>Per İndir / İşle</strong> butonuyla masaya indirebilirsin.
+              <br/>• <strong>İşleme:</strong> Istakandan tek bir taş seçip masada açık duran uygun bir serinin ucuna (örneğin yerdeki <code>5-6-7</code> serisine <code>4</code> veya <code>8</code>) tıklayarak taşını eritebilirsin! Yerdeki bir seride <strong>Okey</strong> varsa ve Okey'in yerine geçtiği gerçek taş sendeyse tıklayıp yerdeki Okey'i eline alabilirsin!</li>
+            <li><strong>5. Nasıl Bitilir &amp; Ceza Puanları (202 / -101):</strong> Masaya taş indirirken elinde <em>son atacağın en az 1 taş</em> kalmalıdır. Elinde kalan son taşı sağa attığında elin biter!
+              <br/>• <strong>Eli Biten:</strong> <code>-101</code> puan düşer (Okey atarak veya Çift biterse <code>-202</code> siler!).
+              <br/>• <strong>Hiç El Açamayanlar:</strong> Sabit <code>+202</code> ceza puanı yer (Okey/Çift bitişte <code>+404</code>).
+              <br/>• <strong>El Açmış Olanlar:</strong> Sadece ıstakalarında kalan taşların sayı toplamı kadar ceza yer (elde unutulan Okey <code>+101</code> yazar). Tüm eller bittiğinde <strong>en düşük puanlı oyuncu</strong> şampiyon olur!</li>
+          </ul>
+        </div>
+
+        <!-- TAB 3: KAHVEHANE İKRAM & YEME İÇME -->
+        <div id="rules-panel-kahve" class="rules-content hidden">
+          <ul>
+            <li><strong>İkram Söyleme / Fırlatma:</strong> Alt bardaki <strong>☕ İkram At</strong> menüsünden ister <strong>Kendine</strong>, ister tek bir rakibe, ister <strong>Tüm Masaya</strong> çay, kaçak demlik, simit, karışık tost, lahmacun, Adana dürüm, çiğ köfte, çekirdek, oralet, baklava veya künefe söyleyebilirsin!</li>
+            <li><strong>Tıklayarak İçme &amp; Yeme:</strong> Önüne gelen ikramların altında doluluk çubuğu görünür. Kendi koltuğunun yanındaki çaya veya tosta <strong>tıkladıkça yudum yudum içer / ısırık ısırık yersin</strong>, bardak/tabak azalır ve biter!</li>
           </ul>
         </div>
       </div>
@@ -378,6 +449,7 @@
   <!-- Modular Game Scripts (works on both HTTP servers and local file://) -->
   <script src="js/audio.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/engine101.js"></script>
   <script src="js/bot.js"></script>
   <script src="js/network.js"></script>
   <script src="js/app.js"></script>
