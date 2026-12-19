@@ -507,24 +507,31 @@
   }
 
   /**
-   * Auto-arranges up to 22 tiles onto `numSlots` (e.g. 32 slots = 2 rows x 16 cols) for 101 Okey.
+   * Auto-arranges up to 22 tiles onto `numSlots` (32 slots = 2 rows x 16 cols) for 101 Okey:
+   * 1) Complete 3+ 101 melds
+   * 2) 2-tile near-melds (e.g. Siyah 3 + Kırmızı 3, Mavi 7 + Mavi 8) separated by gaps!
+   * 3) Isolated singletons left-aligned, keeping bottom-right draw slot open!
    */
   function autoArrange101Runs(tiles, okey, numSlots) {
     const totalSlots = numSlots || 32;
     const cols = totalSlots / 2;
     const best = findBest101SeriesMelds(tiles, okey, false);
-    const groups = best.melds.map(m => m.tiles);
+    const fullGroups = best.melds.map(m => m.tiles);
 
-    const leftovers = best.leftoverTiles.slice().sort((a, b) => {
-      if (E.isRealOkey(a, okey)) return 1;
-      if (E.isRealOkey(b, okey)) return -1;
-      const ea = E.toEffectiveTile(a, okey);
-      const eb = E.toEffectiveTile(b, okey);
-      if (ea.color !== eb.color) return COLORS.indexOf(ea.color) - COLORS.indexOf(eb.color);
-      return ea.number - eb.number;
-    });
+    const wildLeft = [];
+    const concreteLeft = [];
+    for (const t of best.leftoverTiles) {
+      if (E.isRealOkey(t, okey)) wildLeft.push(t);
+      else concreteLeft.push(t);
+    }
 
-    return packIntoSlots(groups, leftovers, totalSlots, cols);
+    const near = E.extractNearMeldTwoGroups(concreteLeft, okey, false);
+    return E.packGroupsIntoRackSlots(
+      fullGroups.concat(near.twoGroups),
+      near.singletons.concat(wildLeft),
+      totalSlots,
+      cols
+    );
   }
 
   function autoArrange101Pairs(tiles, okey, numSlots) {
@@ -537,56 +544,7 @@
       if (ea.color !== eb.color) return COLORS.indexOf(ea.color) - COLORS.indexOf(eb.color);
       return ea.number - eb.number;
     });
-    return packIntoSlots(best.pairs, leftovers, totalSlots, cols);
-  }
-
-  function packIntoSlots(groups, leftovers, totalSlots, cols) {
-    const slots = new Array(totalSlots).fill(null);
-    let row = 0;
-    let col = 0;
-
-    for (const grp of groups) {
-      if (col > 0 && col + grp.length > cols && row === 0) {
-        row = 1;
-        col = 0;
-      }
-      for (const tile of grp) {
-        let idx = row * cols + col;
-        if (row >= 2 || idx >= totalSlots || slots[idx] !== null) {
-          idx = slots.indexOf(null);
-          if (idx !== -1) slots[idx] = tile;
-        } else {
-          slots[idx] = tile;
-          col++;
-          if (col >= cols) {
-            row++;
-            col = 0;
-          }
-        }
-      }
-      if (row < 2 && col > 0 && col < cols) col++; // 1 empty gap slot between melds
-    }
-
-    for (const t of leftovers) {
-      // Place leftovers from end of row 1 backwards or next free slot
-      let placed = false;
-      if (row === 0 && leftovers.length <= cols) {
-        row = 1;
-        col = Math.max(0, cols - leftovers.length);
-      }
-      let idx = row < 2 ? row * cols + col : -1;
-      if (idx >= 0 && idx < totalSlots && slots[idx] === null) {
-        slots[idx] = t;
-        col++;
-        placed = true;
-      }
-      if (!placed) {
-        const freeIdx = slots.indexOf(null);
-        if (freeIdx !== -1) slots[freeIdx] = t;
-      }
-    }
-
-    return slots;
+    return E.packGroupsIntoRackSlots(best.pairs, leftovers, totalSlots, cols);
   }
 
   /**

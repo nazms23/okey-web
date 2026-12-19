@@ -520,9 +520,124 @@
   }
 
   /**
+   * Extracts maximum-weight non-overlapping 2-tile near-melds ("ikili eksik perler"):
+   * - Same color consecutive (e.g. Mavi 7 - Mavi 8, or 12-13, or 13-1 if allowWrap)
+   * - Distinct color same number (e.g. Siyah 3 - Kırmızı 3!)
+   * - Same color 1-gap middle wait (e.g. Sarı 4 - Sarı 6)
+   */
+  function extractNearMeldTwoGroups(tiles, okey, allowWrap13To1) {
+    const n = tiles.length;
+    if (n < 2) return { twoGroups: [], singletons: tiles.slice() };
+
+    const eff = tiles.map(t => toEffectiveTile(t, okey));
+    const pairEdges = [];
+
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const a = eff[i];
+        const b = eff[j];
+        let weight = 0;
+        let ordered = [tiles[i], tiles[j]];
+
+        if (a.color === b.color) {
+          const diff = Math.abs(a.number - b.number);
+          if (diff === 1) {
+            weight = 30;
+            ordered = a.number < b.number ? [tiles[i], tiles[j]] : [tiles[j], tiles[i]];
+          } else if (allowWrap13To1 && ((a.number === 13 && b.number === 1) || (a.number === 1 && b.number === 13))) {
+            weight = 28;
+            ordered = a.number === 13 ? [tiles[i], tiles[j]] : [tiles[j], tiles[i]];
+          } else if (diff === 2) {
+            weight = 18;
+            ordered = a.number < b.number ? [tiles[i], tiles[j]] : [tiles[j], tiles[i]];
+          } else if (allowWrap13To1 && ((a.number === 12 && b.number === 1) || (a.number === 1 && b.number === 12))) {
+            weight = 16;
+            ordered = a.number === 12 ? [tiles[i], tiles[j]] : [tiles[j], tiles[i]];
+          }
+        } else if (a.number === b.number) {
+          // Different colors, exact same number (e.g. Siyah 3 + Kırmızı 3)!
+          weight = 26;
+          ordered = COLORS.indexOf(a.color) < COLORS.indexOf(b.color)
+            ? [tiles[i], tiles[j]]
+            : [tiles[j], tiles[i]];
+        }
+
+        if (weight > 0) {
+          pairEdges.push({ i, j, weight, ordered });
+        }
+      }
+    }
+
+    pairEdges.sort((x, y) => y.weight - x.weight);
+
+    // Exact maximum-weight matching via fast backtracking (n <= 22)
+    let bestScore = -1;
+    let bestChosen = [];
+
+    function matchSearch(edgeIdx, usedMask, curScore, chosen) {
+      if (curScore > bestScore) {
+        bestScore = curScore;
+        bestChosen = chosen.slice();
+      }
+      if (edgeIdx >= pairEdges.length) return;
+
+      // Upper bound pruning: remaining unused tiles / 2 * max remaining edge weight
+      let unusedTiles = 0;
+      for (let k = 0; k < n; k++) {
+        if (!(usedMask & (1 << k))) unusedTiles++;
+      }
+      const maxPossibleAdd = Math.floor(unusedTiles / 2) * pairEdges[edgeIdx].weight;
+      if (curScore + maxPossibleAdd <= bestScore) return;
+
+      for (let e = edgeIdx; e < pairEdges.length; e++) {
+        const edge = pairEdges[e];
+        const bitI = 1 << edge.i;
+        const bitJ = 1 << edge.j;
+        if ((usedMask & bitI) || (usedMask & bitJ)) continue;
+        chosen.push(edge);
+        matchSearch(e + 1, usedMask | bitI | bitJ, curScore + edge.weight, chosen);
+        chosen.pop();
+      }
+    }
+
+    matchSearch(0, 0, 0, []);
+
+    const matchedIndices = new Set();
+    const twoGroups = [];
+    // Sort matched 2-tile groups cleanly: same-number sets & lower numbers nicely ordered
+    bestChosen.sort((a, b) => {
+      if (b.weight !== a.weight) return b.weight - a.weight;
+      const ea = toEffectiveTile(a.ordered[0], okey);
+      const eb = toEffectiveTile(b.ordered[0], okey);
+      return ea.number - eb.number;
+    });
+
+    for (const edge of bestChosen) {
+      matchedIndices.add(edge.i);
+      matchedIndices.add(edge.j);
+      twoGroups.push(edge.ordered);
+    }
+
+    const singletons = [];
+    for (let k = 0; k < n; k++) {
+      if (!matchedIndices.has(k)) singletons.push(tiles[k]);
+    }
+
+    singletons.sort((a, b) => {
+      const ea = toEffectiveTile(a, okey);
+      const eb = toEffectiveTile(b, okey);
+      if (ea.color !== eb.color) return COLORS.indexOf(ea.color) - COLORS.indexOf(eb.color);
+      return ea.number - eb.number;
+    });
+
+    return { twoGroups, singletons };
+  }
+
+  /**
    * Smart Rack Organizer ("Seri Diz"):
-   * Extracts maximum non-overlapping melds (runs & sets) from the player's current tiles
-   * and arranges them neatly across the 30 rack slots with spaces between groups!
+   * 1) Complete 3+ Melds (Runs & Sets)
+   * 2) 2-Tile Near-Melds (e.g. Siyah 3 + Kırmızı 3, Mavi 7 + Mavi 8, Sarı 4 + Sarı 6) with empty gaps!
+   * 3) Leftover isolated singletons left-aligned after a gap, keeping bottom-right corner free for drawn tiles!
    */
   function autoArrangeRackRuns(tiles, okey) {
     const pool = tiles.slice();
@@ -537,7 +652,6 @@
       }
     }
 
-    // Find best non-overlapping melds among concrete tiles first (fast greedy + backtracking)
     const bestGroups = extractMaxConcreteMelds(normalTiles, okey);
     const usedIds = new Set();
     for (const g of bestGroups) {
@@ -546,7 +660,7 @@
 
     let leftovers = normalTiles.filter(t => !usedIds.has(t.id));
 
-    // Use wildcards to complete 2-tile near-melds in leftovers if possible!
+    // Use wildcards to complete 2-tile near-melds into full 3-tile melds if possible
     while (wildTiles.length > 0) {
       let pairedIdx = -1;
       let secondIdx = -1;
@@ -570,16 +684,15 @@
       }
     }
 
-    // Sort remaining leftovers by color then number, placing remaining wilds at the end
-    leftovers.sort((a, b) => {
-      const ea = toEffectiveTile(a, okey);
-      const eb = toEffectiveTile(b, okey);
-      if (ea.color !== eb.color) return COLORS.indexOf(ea.color) - COLORS.indexOf(eb.color);
-      return ea.number - eb.number;
-    });
+    const orderedFullMelds = bestGroups.map(g => orderMeldNicely(g, okey));
+    const near = extractNearMeldTwoGroups(leftovers, okey, true);
 
-    const orderedGroups = bestGroups.map(g => orderMeldNicely(g, okey));
-    return packGroupsIntoRackSlots(orderedGroups, [...leftovers, ...wildTiles]);
+    return packGroupsIntoRackSlots(
+      orderedFullMelds.concat(near.twoGroups),
+      near.singletons.concat(wildTiles),
+      30,
+      15
+    );
   }
 
   function orderMeldNicely(group, okey) {
@@ -784,26 +897,27 @@
       pairs.push([wilds.shift(), wilds.shift()]);
     }
 
-    return packGroupsIntoRackSlots(pairs, [...singles, ...wilds]);
+    return packGroupsIntoRackSlots(pairs, [...singles, ...wilds], 30, 15);
   }
 
-  function packGroupsIntoRackSlots(groups, leftovers) {
-    const slots = new Array(30).fill(null);
+  function packGroupsIntoRackSlots(groups, leftovers, totalSlotsArg, colsArg) {
+    const totalSlots = totalSlotsArg || 30;
+    const cols = colsArg || 15;
+    const slots = new Array(totalSlots).fill(null);
     let row = 0;
     let col = 0;
 
-    function placeGroup(grp) {
-      if (col > 0 && col + grp.length > 15) {
-        if (row === 0) {
-          row = 1;
-          col = 0;
-        }
+    for (const grp of groups) {
+      // Never split a group across row 0 -> row 1 boundary if row 1 can fit it cleanly
+      if (row === 0 && col > 0 && col + grp.length > cols) {
+        row = 1;
+        col = 0;
       }
       for (const tile of grp) {
         let placed = false;
         while (row < 2) {
-          if (col < 15) {
-            slots[row * 15 + col] = tile;
+          if (col < cols) {
+            slots[row * cols + col] = tile;
             col++;
             placed = true;
             break;
@@ -818,28 +932,28 @@
         }
       }
       // Leave 1 empty gap slot after each group
-      if (col < 15) col++;
+      if (row < 2 && col > 0 && col < cols) {
+        col++;
+      }
     }
 
-    for (const g of groups) {
-      placeGroup(g);
-    }
-
+    // Place isolated singletons LEFT-aligned on row 1 (or after current group gap on row 1),
+    // leaving the far bottom-right corner slots empty so drawn tiles never appear in the middle!
     if (leftovers.length > 0) {
-      // Try putting leftovers on row 1 right-aligned or after a gap
-      if (row === 0 && leftovers.length <= 15) {
+      if (row === 0) {
         row = 1;
-        col = Math.max(0, 15 - leftovers.length);
+        col = 0;
       }
       for (const t of leftovers) {
-        let idx = row * 15 + col;
-        if (idx >= 30 || slots[idx] !== null) {
-          idx = slots.indexOf(null);
-        }
-        if (idx !== -1) {
-          slots[idx] = t;
+        let idx = row < 2 && col < cols ? row * cols + col : -1;
+        if (idx < 0 || idx >= totalSlots || slots[idx] !== null) {
+          // Find first empty slot that isn't the very last draw corner unless necessary
+          idx = slots.findIndex((v, sIdx) => v === null && sIdx < totalSlots - 1);
+          if (idx === -1) idx = slots.indexOf(null);
+        } else {
           col++;
         }
+        if (idx !== -1) slots[idx] = t;
       }
     }
 
@@ -903,6 +1017,8 @@
     autoArrangeRackRuns,
     autoArrangeRackPairs,
     extractMaxConcreteMelds,
+    extractNearMeldTwoGroups,
+    packGroupsIntoRackSlots,
     dealNewRound
   };
 })(typeof window !== 'undefined' ? window : globalThis);

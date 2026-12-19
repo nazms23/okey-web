@@ -218,6 +218,9 @@
     rackRoundKey: null,
     selectedTileId: null,
     lastDrawnTileId: null,
+    lastPlacedSlotIndex: null,
+    lastDiscardedSlotRect: null,
+    usedDirectDragDraw: false,
     pendingDrawTargetSlot: null,
     hideRealOkey: false,
     dragSource: null,
@@ -250,10 +253,10 @@
       'discard-top-left', 'discard-top-right', 'discard-bottom-left', 'discard-bottom-right',
       'gosterge-slot', 'deck-pile', 'deck-count', 'finish-stack-wrap', 'finish-dropzone',
       'round-label', 'okey-indicator-text', 'turn-status-text',
-      'turn-timer-pill', 'pot-info-pill', 'table-toast', 'treat-fx-layer',
+      'turn-timer-pill', 'pot-info-pill', 'my-turn-banner', 'table-toast', 'treat-fx-layer',
       'my-seat-info', 'my-name-label', 'my-team-pill', 'my-title-label', 'my-score-label',
       'my-cifte-badge', 'my-treats-tray',
-      'badge-101-calc', 'btn-sort-runs', 'btn-sort-pairs', 'btn-flip-okey',
+      'rack-actions-frame', 'badge-101-calc', 'btn-sort-runs', 'btn-sort-pairs', 'btn-flip-okey',
       'btn-gosterge', 'btn-cifte-declare',
       'btn-101-open-series', 'btn-101-open-pairs', 'btn-101-lay-more',
       'btn-discard-selected', 'btn-finish-selected',
@@ -271,7 +274,10 @@
       'prof-panel-quests', 'prof-panel-ach', 'prof-panel-stats', 'prof-panel-backup',
       'btn-export-file', 'btn-copy-backup', 'input-import-file', 'textarea-backup-code', 'btn-import-code', 'backup-status-msg',
       'modal-settings', 'btn-close-settings', 'slider-vol-master', 'slider-vol-sfx',
-      'btn-toggle-ambience', 'slider-vol-ambience', 'radio-station-group', 'slider-vol-radio', 'btn-open-backup-shortcut',
+      'btn-toggle-ambience', 'slider-vol-ambience',
+      'radio-live-status', 'radio-station-group', 'slider-vol-radio',
+      'input-radio-search', 'btn-radio-search', 'radio-search-results',
+      'btn-open-backup-shortcut',
       'modal-rules', 'btn-close-rules', 'rules-tabs',
       'rules-panel-classic', 'rules-panel-101', 'rules-panel-kahve'
     ];
@@ -299,7 +305,7 @@
     ensureRackSlotCapacity(15);
 
     state.botSipInterval = setInterval(tickBotTreatConsumption, 4200);
-    state.turnTimerInterval = setInterval(tickTurnTimer, 250);
+    state.turnTimerInterval = setInterval(tickTurnTimer, 100);
 
     const params = new URLSearchParams(window.location.search);
     const invitedRoom = params.get('room');
@@ -1643,15 +1649,18 @@
     syncAllViews();
   }
 
-  // --- TURN COUNTDOWN TIMER ---
+  // --- TURN COUNTDOWN TIMER (PILL + PERIMETER RING AROUND RACK ACTIONS + ACTIVE SEAT BAR) ---
   function tickTurnTimer() {
     const v = state.view;
+    const frame = dom['rack-actions-frame'];
+
     if (!v || !v.turnSeconds || v.winnerIndex !== null || v.isDraw) {
       if (dom['turn-timer-pill']) dom['turn-timer-pill'].classList.add('hidden');
+      if (frame) frame.classList.remove('timer-ring-on');
+      document.querySelectorAll('.seat-timer-track').forEach(el => el.remove());
       return;
     }
 
-    // Authoritative deadline check on Host / Offline
     let remMs = 0;
     if (state.mode !== 'guest' && state.turnDeadline) {
       remMs = Math.max(0, state.turnDeadline - Date.now());
@@ -1663,12 +1672,54 @@
       remMs = Math.max(0, state.guestLocalDeadline - Date.now());
     }
 
+    const totalMs = Math.max(1000, v.turnSeconds * 1000);
+    const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
     const sec = Math.ceil(remMs / 1000);
+
+    let ringColor = '#2dd4bf';
+    let glowColor = 'rgba(45, 212, 191, 0.38)';
+    if (pct <= 25 || sec <= 6) {
+      ringColor = '#ef4444';
+      glowColor = 'rgba(239, 68, 68, 0.55)';
+    } else if (pct <= 52) {
+      ringColor = '#f59e0b';
+      glowColor = 'rgba(245, 158, 11, 0.45)';
+    }
+
     dom['turn-timer-pill'].classList.remove('hidden');
     dom['turn-timer-pill'].textContent = `⏱ ${sec}s`;
     dom['turn-timer-pill'].classList.toggle('urgent', sec <= 6);
 
-    if (v.turnIndex === v.mySeatIndex && sec <= 4 && sec > 0 && sec !== state.lastTickSec) {
+    const isMyTurn = v.turnIndex === v.mySeatIndex;
+    if (frame) {
+      frame.classList.toggle('timer-ring-on', isMyTurn);
+      if (isMyTurn) {
+        frame.style.setProperty('--timer-pct', pct.toFixed(1));
+        frame.style.setProperty('--timer-ring-color', ringColor);
+        frame.style.setProperty('--timer-glow-color', glowColor);
+      }
+    }
+
+    // Update opponent seat bottom timer bar when it's an opponent's turn
+    document.querySelectorAll('.table-seat').forEach(seatEl => {
+      const sIdx = Number(seatEl.dataset.seatIndex);
+      let track = seatEl.querySelector('.seat-timer-track');
+      if (!isMyTurn && sIdx === v.turnIndex && !seatEl.classList.contains('hidden')) {
+        if (!track) {
+          track = document.createElement('div');
+          track.className = 'seat-timer-track';
+          track.innerHTML = '<div class="seat-timer-fill"></div>';
+          seatEl.appendChild(track);
+        }
+        const fill = track.firstElementChild;
+        fill.style.width = pct.toFixed(1) + '%';
+        fill.style.background = ringColor;
+      } else if (track) {
+        track.remove();
+      }
+    });
+
+    if (isMyTurn && sec <= 4 && sec > 0 && sec !== state.lastTickSec) {
       state.lastTickSec = sec;
       AudioFX.playTimerTick();
     }
@@ -1782,12 +1833,6 @@
 
     ensureRackSlotCapacity(state.gameType === '101' ? 16 : 15);
 
-    // Trigger Flying Tile Animation whenever a new draw or discard action occurred!
-    if (v.lastAction && v.lastAction.seq !== state.lastAnimatedActionSeq) {
-      state.lastAnimatedActionSeq = v.lastAction.seq;
-      triggerViewFlightAnimation(v, v.lastAction);
-    }
-
     // Audio & Progression tracking on state transitions
     if (oldView && oldView.roundKey === v.roundKey) {
       if (oldView.gostergeClaimedBy === null && v.gostergeClaimedBy === v.mySeatIndex) {
@@ -1843,7 +1888,6 @@
         awardXp(35);
       }
 
-      // Match Over Pot Payout & Free Wheel Spin Ticket!
       if (v.matchOver && state.rewardedMatchKey !== v.matchKey) {
         state.rewardedMatchKey = v.matchKey;
         const amIChampion = checkIfMySideWonMatch(v);
@@ -1866,9 +1910,16 @@
       checkAndToastAchievements();
     }
 
+    // Sync rack & render FIRST so we know the exact destination corner slot rect for drawn tiles!
     syncRackWithHand(v);
     renderTable(v);
     renderRack(v);
+
+    if (v.lastAction && v.lastAction.seq !== state.lastAnimatedActionSeq) {
+      state.lastAnimatedActionSeq = v.lastAction.seq;
+      triggerViewFlightAnimation(v, v.lastAction);
+    }
+
     renderResultModalIfEnded(v);
   }
 
@@ -1899,16 +1950,50 @@
           : dom['discard-bottom-left'];
   }
 
+  function getRackSlotElement(slotIdx) {
+    if (typeof slotIdx !== 'number' || slotIdx < 0) return null;
+    const cols = state.rackCols;
+    const rowEl = slotIdx < cols ? dom['rack-row-0'] : dom['rack-row-1'];
+    return (rowEl && rowEl.children[slotIdx % cols]) || null;
+  }
+
   function triggerViewFlightAnimation(v, act) {
     if (!dom['screen-game'].classList.contains('active')) return;
 
-    const actorEl = act.seatIndex === v.mySeatIndex ? dom['wooden-rack'] : findSeatElement(act.seatIndex);
-    if (!actorEl) return;
+    const isMe = act.seatIndex === v.mySeatIndex;
+
+    // If I manually dragged a tile from deck/discard onto a rack slot, skip redundant flight!
+    if (isMe && (act.type === 'draw_deck' || act.type === 'draw_discard') && state.usedDirectDragDraw) {
+      state.usedDirectDragDraw = false;
+      return;
+    }
+
+    let actorRect = null;
+    if (isMe) {
+      if (act.type === 'draw_deck' || act.type === 'draw_discard') {
+        // Fly directly to the exact corner slot where the drawn tile landed — NEVER the center of the rack!
+        const destSlotEl = getRackSlotElement(state.lastPlacedSlotIndex) || getRackSlotElement(state.rackCols * 2 - 1);
+        actorRect = destSlotEl ? destSlotEl.getBoundingClientRect() : null;
+      } else {
+        // Discard from exact rack slot rect (or rightmost end of rack)
+        actorRect = state.lastDiscardedSlotRect;
+        state.lastDiscardedSlotRect = null;
+        if (!actorRect) {
+          const fallbackSlot = getRackSlotElement(state.rackCols * 2 - 1);
+          actorRect = fallbackSlot ? fallbackSlot.getBoundingClientRect() : dom['my-seat-info'].getBoundingClientRect();
+        }
+      }
+    } else {
+      const oppSeat = findSeatElement(act.seatIndex);
+      actorRect = oppSeat ? oppSeat.getBoundingClientRect() : null;
+    }
+
+    if (!actorRect) return;
 
     if (act.type === 'draw_deck') {
       Vis.animateTileFlight({
         fromRect: dom['deck-pile'].getBoundingClientRect(),
-        toRect: actorEl.getBoundingClientRect(),
+        toRect: actorRect,
         faceDown: true,
         throwAnimId: 'standard'
       });
@@ -1918,7 +2003,7 @@
       const tileHtml = act.tile ? createTileElement(act.tile, v.okey, { staticTile: true }).outerHTML : null;
       Vis.animateTileFlight({
         fromRect: srcZone.getBoundingClientRect(),
-        toRect: actorEl.getBoundingClientRect(),
+        toRect: actorRect,
         tileHtml: tileHtml,
         faceDown: !tileHtml,
         throwAnimId: 'standard'
@@ -1928,7 +2013,7 @@
       if (!dstZone) return;
       const tileHtml = act.tile ? createTileElement(act.tile, v.okey, { staticTile: true }).outerHTML : null;
       Vis.animateTileFlight({
-        fromRect: actorEl.getBoundingClientRect(),
+        fromRect: actorRect,
         toRect: dstZone.getBoundingClientRect(),
         tileHtml: tileHtml,
         faceDown: false,
@@ -1958,6 +2043,8 @@
       const slotTile = state.rackSlots[i];
       if (slotTile) {
         if (!handById.has(slotTile.id)) {
+          const el = getRackSlotElement(i);
+          if (el) state.lastDiscardedSlotRect = el.getBoundingClientRect();
           state.rackSlots[i] = null;
           if (state.selectedTileId === slotTile.id) state.selectedTileId = null;
         } else {
@@ -1972,14 +2059,25 @@
         state.lastDrawnTileId = tile.id;
         let placed = false;
         if (state.pendingDrawTargetSlot !== null && state.pendingDrawTargetSlot < totalSlots) {
+          state.lastPlacedSlotIndex = state.pendingDrawTargetSlot;
+          state.usedDirectDragDraw = true;
           insertTileIntoRackSlot(tile, state.pendingDrawTargetSlot);
           state.pendingDrawTargetSlot = null;
           placed = true;
         }
         if (!placed) {
-          for (let idx = totalSlots - 1; idx >= 0; idx--) {
-            if (state.rackSlots[idx] === null) {
-              state.rackSlots[idx] = tile;
+          // Prefer rightmost corner of Row 1 (bottom-right), then rightmost corner of Row 0 (top-right),
+          // scanning from right edge inward so drawn tiles NEVER appear in the middle of the rack!
+          const cols = state.rackCols;
+          const preferredOrder = [];
+          for (let c = cols - 1; c >= 0; c--) {
+            preferredOrder.push(cols + c); // Row 1 right-to-left
+            preferredOrder.push(c);        // Row 0 right-to-left
+          }
+          for (const candIdx of preferredOrder) {
+            if (state.rackSlots[candIdx] === null) {
+              state.rackSlots[candIdx] = tile;
+              state.lastPlacedSlotIndex = candIdx;
               break;
             }
           }
@@ -2088,6 +2186,24 @@
       dom['turn-status-text'].textContent = canDraw ? 'Sıra Sende: Taş Çek' : 'Sıra Sende: Hamle / Taş At';
     } else {
       dom['turn-status-text'].textContent = 'Sıra: ' + v.players[v.turnIndex].name;
+    }
+
+    // Unmistakable "SIRA SENDE!" Callout Banner & Rack Aura
+    const banner = dom['my-turn-banner'];
+    dom['wooden-rack'].classList.toggle('my-turn-rack', isMyTurn);
+    if (isMyTurn) {
+      banner.classList.remove('hidden', 'phase-draw', 'phase-discard');
+      if (canDraw) {
+        banner.classList.add('phase-draw');
+        banner.textContent = '⚡ SIRA SENDE — ORTADAN ÇEK VEYA SOLDAN AL!';
+      } else {
+        banner.classList.add('phase-discard');
+        banner.textContent = is101
+          ? '⚡ SIRA SENDE — PER AÇ / İŞLE VEYA SAĞA TAŞ AT!'
+          : '⚡ SIRA SENDE — SAĞA TAŞ AT VEYA ELİ BİTİR!';
+      }
+    } else {
+      banner.classList.add('hidden');
     }
 
     // Pot pill
@@ -3497,8 +3613,38 @@
     el.classList.remove('hidden');
   }
 
-  // --- AUDIO, AMBIENCE & MINI RADIO SETTINGS ---
+  // --- AUDIO, AMBIENCE & LIVE TURKISH RADIO SETTINGS ---
   function bindSettingsEvents() {
+    AudioFX.onRadioStatus((msg, isErr) => {
+      if (!dom['radio-live-status']) return;
+      dom['radio-live-status'].textContent = msg;
+      dom['radio-live-status'].style.color = isErr ? '#fca5a5' : '#a7f3d0';
+    });
+
+    const renderPresetRadioButtons = () => {
+      const s = AudioFX.getAudioSettings();
+      const wrap = dom['radio-station-group'];
+      wrap.innerHTML = '';
+      for (const st of AudioFX.PRESET_RADIOS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'radio-preset-btn' + (s.radioStation === st.id ? ' active' : '');
+        btn.textContent = st.name;
+        btn.addEventListener('click', () => {
+          AudioFX.updateAudioSettings({ radioStation: st.id });
+          renderPresetRadioButtons();
+        });
+        wrap.appendChild(btn);
+      }
+      if (s.radioStation === 'custom' && s.customRadioName) {
+        const cBtn = document.createElement('button');
+        cBtn.type = 'button';
+        cBtn.className = 'radio-preset-btn active';
+        cBtn.textContent = '📻 ' + s.customRadioName;
+        wrap.appendChild(cBtn);
+      }
+    };
+
     const syncSettingsUI = () => {
       const s = AudioFX.getAudioSettings();
       dom['slider-vol-master'].value = String(Math.round(s.master * 100));
@@ -3506,9 +3652,7 @@
       dom['slider-vol-ambience'].value = String(Math.round(s.ambience * 100));
       dom['slider-vol-radio'].value = String(Math.round(s.radio * 100));
       dom['btn-toggle-ambience'].textContent = s.ambienceOn ? '🔊 Açık' : 'Kapalı';
-      dom['radio-station-group'].querySelectorAll('button').forEach(b => {
-        b.classList.toggle('active', b.dataset.st === s.radioStation);
-      });
+      renderPresetRadioButtons();
     };
 
     dom['btn-settings'].addEventListener('click', () => {
@@ -3539,11 +3683,36 @@
       syncSettingsUI();
     });
 
-    dom['radio-station-group'].querySelectorAll('button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        AudioFX.updateAudioSettings({ radioStation: btn.dataset.st });
-        syncSettingsUI();
-      });
+    const runRadioSearch = async () => {
+      const q = dom['input-radio-search'].value;
+      const box = dom['radio-search-results'];
+      box.classList.remove('hidden');
+      box.innerHTML = '<small style="color:#fde68a">Canlı radyolar aranıyor...</small>';
+      const list = await AudioFX.searchLiveRadios(q);
+      box.innerHTML = '';
+      if (list.length === 0) {
+        box.innerHTML = '<small style="color:#fca5a5">Sonuç bulunamadı, farklı bir isim deneyin.</small>';
+        return;
+      }
+      for (const item of list) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'radio-preset-btn';
+        b.textContent = `▶️ ${item.name}` + (item.country ? ` (${item.country})` : '');
+        b.addEventListener('click', () => {
+          AudioFX.playCustomRadioStream(item.name, item.url);
+          renderPresetRadioButtons();
+        });
+        box.appendChild(b);
+      }
+    };
+
+    dom['btn-radio-search'].addEventListener('click', runRadioSearch);
+    dom['input-radio-search'].addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runRadioSearch();
+      }
     });
 
     dom['btn-open-backup-shortcut'].addEventListener('click', () => {
@@ -3626,7 +3795,7 @@
     if (category === 'tables') return `<div class="shop-swatch-table swatch-${item.id}"></div>`;
     if (category === 'racks') return `<div class="shop-swatch-rack swatch-${item.id}"></div>`;
     if (category === 'tiles') {
-      return `<div class="okey-tile color-red preview-tile-${item.id}" style="cursor:default;transform:none"><span class="tile-num">13</span><span class="tile-dimple"></span></div>`;
+      return `<div class="okey-tile shop-preview-tile color-red preview-tile-${item.id}" style="cursor:default;transform:none"><span class="tile-num">13</span><span class="tile-dimple"></span></div>`;
     }
     if (category === 'throws') return `<div style="font-size:32px">${escapeHtml(item.symbol)}</div>`;
     const label = item.icon || (state.nickname || 'O').charAt(0).toUpperCase();

@@ -11,6 +11,8 @@
   <!-- PeerJS for Serverless WebRTC P2P Multiplayer -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"
           onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);"></script>
+  <!-- HLS.js for Live Turkish Radio Streams (.m3u8) -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
 </head>
 <body>
   <div id="app">
@@ -331,6 +333,9 @@
             </div>
           </div>
 
+          <!-- Unmistakable "SIRA SENDE!" Callout Banner -->
+          <div id="my-turn-banner" class="my-turn-banner hidden">⚡ SIRA SENDE — TAŞ ÇEK!</div>
+
           <!-- Floating Action Notification -->
           <div id="table-toast" class="table-toast hidden"></div>
           <div id="treat-fx-layer" class="treat-fx-layer"></div>
@@ -353,18 +358,21 @@
               <div id="my-treats-tray" class="seat-treats-tray"></div>
             </div>
 
-            <div class="rack-actions">
-              <span id="badge-101-calc" class="badge-101-calc hidden">Seri: 0 / 101</span>
-              <button id="btn-sort-runs" class="tool-btn" title="Seri ve perlere göre otomatik diz">Seri Diz</button>
-              <button id="btn-sort-pairs" class="tool-btn" title="Çiftlere göre otomatik diz">Çift Diz</button>
-              <button id="btn-flip-okey" class="tool-btn" title="Istakadaki Okey taşlarını ters çevir / göster">Okey Gizle</button>
-              <button id="btn-gosterge" class="tool-btn accent-btn hidden" title="Gösterge taşını göster!">Gösterge</button>
-              <button id="btn-cifte-declare" class="tool-btn accent-btn hidden" title="Çifte gittiğini ilan et (Ceza/Ödül 2 kat)">Çifte Git (x2)</button>
-              <button id="btn-101-open-series" class="tool-btn finish-tool-btn hidden" title="Barajı geçen perlerini masaya aç!">Seri Aç (101+)</button>
-              <button id="btn-101-open-pairs" class="tool-btn accent-btn hidden" title="Çiftlerini masaya aç (x2)">Çift Aç (5+)</button>
-              <button id="btn-101-lay-more" class="tool-btn accent-btn hidden" title="Elindeki yeni perleri veya işlek taşları masaya indir">Per İndir / İşle</button>
-              <button id="btn-discard-selected" class="tool-btn primary-tool-btn" disabled title="Seçili taşı sağa at">Taş At</button>
-              <button id="btn-finish-selected" class="tool-btn finish-tool-btn" disabled title="Seçili taşı atarak eli bitir">Eli Bitir!</button>
+            <!-- Perimeter Countdown Progress Bar Surrounding the Action Toolbar (Image 2) -->
+            <div id="rack-actions-frame" class="rack-actions-frame">
+              <div class="rack-actions">
+                <span id="badge-101-calc" class="badge-101-calc hidden">Seri: 0 / 101</span>
+                <button id="btn-sort-runs" class="tool-btn" title="Tam perleri ve ikili per adaylarını boşluklu otomatik diz">Seri Diz</button>
+                <button id="btn-sort-pairs" class="tool-btn" title="Çiftlere göre otomatik diz">Çift Diz</button>
+                <button id="btn-flip-okey" class="tool-btn" title="Istakadaki Okey taşlarını ters çevir / göster">Okey Gizle</button>
+                <button id="btn-gosterge" class="tool-btn accent-btn hidden" title="Gösterge taşını göster!">Gösterge</button>
+                <button id="btn-cifte-declare" class="tool-btn accent-btn hidden" title="Çifte gittiğini ilan et (Ceza/Ödül 2 kat)">Çifte Git (x2)</button>
+                <button id="btn-101-open-series" class="tool-btn finish-tool-btn hidden" title="Barajı geçen perlerini masaya aç!">Seri Aç (101+)</button>
+                <button id="btn-101-open-pairs" class="tool-btn accent-btn hidden" title="Çiftlerini masaya aç (x2)">Çift Aç (5+)</button>
+                <button id="btn-101-lay-more" class="tool-btn accent-btn hidden" title="Elindeki yeni perleri veya işlek taşları masaya indir">Per İndir / İşle</button>
+                <button id="btn-discard-selected" class="tool-btn primary-tool-btn" disabled title="Seçili taşı sağa at">Taş At</button>
+                <button id="btn-finish-selected" class="tool-btn finish-tool-btn" disabled title="Seçili taşı atarak eli bitir">Eli Bitir!</button>
+              </div>
             </div>
 
             <div class="chat-widget">
@@ -595,25 +603,20 @@
             </div>
           </div>
 
-          <div class="setting-row">
-            <div>
-              <strong>📻 Mini Kahvehane Radyosu</strong>
-              <small>Telifsiz enstrümantal arka plan müziği</small>
+          <div class="setting-row" style="flex-direction:column;align-items:stretch">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <strong>📻 Canlı Radyo İstasyonları (Gerçek Yayın)</strong>
+                <small id="radio-live-status">Radyo kapalı.</small>
+              </div>
+              <input type="range" id="slider-vol-radio" min="0" max="100" value="45" title="Radyo Ses Seviyesi" />
             </div>
-            <div class="segmented" id="radio-station-group">
-              <button type="button" data-st="off" class="active">Kapalı</button>
-              <button type="button" data-st="fasil">🎶 Fasıl</button>
-              <button type="button" data-st="lofi">☕ Lo-Fi</button>
-              <button type="button" data-st="night">🌙 Gece</button>
+            <div id="radio-station-group" class="radio-presets-grid"></div>
+            <div class="radio-search-bar">
+              <input type="text" id="input-radio-search" placeholder="Canlı radyo ara (Örn: Metro, Arabesk, Karadeniz, Jazz...)" />
+              <button type="button" id="btn-radio-search" class="secondary-btn sm-btn">🔍 Ara</button>
             </div>
-          </div>
-
-          <div class="setting-row">
-            <div>
-              <strong>Radyo Ses Seviyesi</strong>
-              <small>Seçili radyo istasyonunun yüksekliği</small>
-            </div>
-            <input type="range" id="slider-vol-radio" min="0" max="100" value="35" />
+            <div id="radio-search-results" class="radio-search-results hidden"></div>
           </div>
 
           <div class="setting-row">

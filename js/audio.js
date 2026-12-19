@@ -1,14 +1,38 @@
 /**
- * Multi-Channel Synthesized Web Audio Engine:
- * - Granular Volume Mixer (Master, SFX, Kahvehane Ambience, Synth Radio)
- * - Tactile Okey Tile Sounds, Drink/Food Sip & Crunch, Wheel & Timer Ticks
- * - 6 Table Sound Reactions (Knock, Tile Rattle, Tea Spoon, Applause, Laugh, Eyvah)
- * - Procedural Kahvehane Room Ambience & 3-Station Mini Radio
+ * Real Sample + Web Audio Hybrid Sound & Live Radio Engine:
+ * - Real recorded .ogg SFX in assets/sfx/ for Table Reactions & Tile Clacks (with Web Audio fallback)
+ * - Real recorded Coffee Shop / Kahvehane Background Ambience
+ * - Real Live Internet Radio Streaming (HTML5 Audio + HLS.js for TRT Nağme, TRT Türkü, Kral FM, SlowTürk, PowerTürk, JoyTürk, Fenomen, Lo-Fi + Live Radio Browser API Search!)
  */
 (function (global) {
   'use strict';
 
-  const VOL_KEY = 'okey_volumes';
+  const VOL_KEY = 'okey_volumes_v2';
+
+  const PRESET_RADIOS = [
+    { id: 'off', name: 'Kapalı', url: '' },
+    { id: 'trtnagme', name: '🎶 TRT Nağme (Sanat)', url: 'https://rd-trtnagme.medya.trt.com.tr/master.m3u8' },
+    { id: 'trtturku', name: '🪕 TRT Türkü (Türkü)', url: 'https://rd-trtturku.medya.trt.com.tr/master_128.m3u8' },
+    { id: 'kralfm', name: '👑 Kral FM (Damar)', url: 'https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8' },
+    { id: 'slowturk', name: '💛 SlowTürk', url: 'https://stream.radyotvonline.net/hls/play/slowturk.m3u8' },
+    { id: 'powerturk', name: '🎤 PowerTürk', url: 'https://live.powerapp.com.tr/powerturk/abr/playlist.m3u8' },
+    { id: 'joyturk', name: '🎸 JoyTürk', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC?/' },
+    { id: 'fenomen', name: '🔥 Radyo Fenomen', url: 'https://live.radyofenomen.com/fenomen/128/icecast.audio' },
+    { id: 'trtfm', name: '📻 TRT FM', url: 'https://trt.radyotvonline.net/trtfm' },
+    { id: 'lofi', name: '☕ Lo-Fi Chill 7/24', url: 'https://0nlineradio.radioho.st/0r-lo-fi' }
+  ];
+
+  const SFX_FILES = {
+    knock: 'assets/sfx/knock.ogg',
+    clap: 'assets/sfx/clap.ogg',
+    laugh: 'assets/sfx/laugh.ogg',
+    rattle: 'assets/sfx/rattle.ogg',
+    eyvah: 'assets/sfx/eyvah.ogg',
+    boing: 'assets/sfx/boing.ogg',
+    spoon: 'assets/sfx/spoon_bell.ogg',
+    tile: 'assets/sfx/tile_hit.ogg'
+  };
+
   let ctx = null;
   let enabled = true;
 
@@ -16,15 +40,17 @@
     master: 0.85,
     sfx: 0.9,
     ambience: 0.35,
-    radio: 0.35,
+    radio: 0.45,
     ambienceOn: false,
-    radioStation: 'off' // 'off' | 'fasil' | 'lofi' | 'night'
+    radioStation: 'off',
+    customRadioName: '',
+    customRadioUrl: ''
   }, loadSavedSettings());
 
-  let ambienceNodes = null;
-  let ambienceDetailTimer = null;
-  let radioTimer = null;
-  let radioStep = 0;
+  let ambienceAudio = null;
+  let radioAudio = null;
+  let hlsInstance = null;
+  let radioStatusCb = null;
 
   function loadSavedSettings() {
     try {
@@ -52,91 +78,109 @@
     return ctx;
   }
 
-  function sfxGain(base) {
-    return Math.max(0.0001, base * settings.master * settings.sfx);
+  function sfxVol(mult) {
+    return Math.max(0, Math.min(1, settings.master * settings.sfx * (mult || 1)));
   }
 
-  function ambGain(base) {
-    return Math.max(0.0001, base * settings.master * settings.ambience);
+  /**
+   * Plays a real recorded .ogg sample from assets/sfx/ with optional pitch & maxDurationMs trim.
+   */
+  function playSample(key, opts) {
+    if (!enabled) return false;
+    const vol = sfxVol(opts && opts.vol ? opts.vol : 1);
+    if (vol <= 0.005) return true;
+    const src = SFX_FILES[key];
+    if (!src || typeof global.Audio === 'undefined') return false;
+
+    try {
+      const a = new global.Audio(src);
+      a.volume = vol;
+      if (opts && opts.rate) {
+        a.playbackRate = opts.rate;
+        a.preservesPitch = false;
+      }
+      if (opts && opts.offsetSec) {
+        a.currentTime = opts.offsetSec;
+      }
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+
+      if (opts && opts.maxMs) {
+        setTimeout(() => {
+          try {
+            a.pause();
+            a.src = '';
+          } catch (_) {}
+        }, opts.maxMs);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  function radioGain(base) {
-    return Math.max(0.0001, base * settings.master * settings.radio);
-  }
-
-  function playWoodClack(freq, duration, volume, customScale) {
+  // Fallback subtle Web Audio wood clack if running in headless test
+  function playSynthClack(freq, duration, volume) {
     const c = getCtx();
     if (!c) return;
-    const scale = typeof customScale === 'number' ? customScale : settings.master * settings.sfx;
-    if (scale <= 0.002) return;
-    const vol = volume * scale;
+    const vol = sfxVol(volume);
+    if (vol <= 0.003) return;
     const now = c.currentTime;
-
     const osc = c.createOscillator();
     const gain = c.createGain();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, now);
     osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + duration);
-
     gain.gain.setValueAtTime(vol, now);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-
     osc.connect(gain);
     gain.connect(c.destination);
     osc.start(now);
     osc.stop(now + duration);
-
-    const bufferSize = Math.floor(c.sampleRate * 0.018);
-    const noiseBuffer = c.createBuffer(1, bufferSize, c.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
-    }
-    const noise = c.createBufferSource();
-    noise.buffer = noiseBuffer;
-
-    const filter = c.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = freq * 2.1;
-    filter.Q.value = 2.2;
-
-    const nGain = c.createGain();
-    nGain.gain.setValueAtTime(vol * 0.8, now);
-    nGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.018);
-
-    noise.connect(filter);
-    filter.connect(nGain);
-    nGain.connect(c.destination);
-    noise.start(now);
   }
 
-  function playRackSlide() { playWoodClack(520, 0.055, 0.2); }
-  function playDraw() { playWoodClack(640, 0.065, 0.24); }
-  function playDiscard() { playWoodClack(410, 0.085, 0.3); }
+  function playRackSlide() {
+    if (!playSample('tile', { vol: 0.42, rate: 1.18, maxMs: 280 })) {
+      playSynthClack(520, 0.055, 0.2);
+    }
+  }
+
+  function playDraw() {
+    if (!playSample('tile', { vol: 0.58, rate: 1.06, maxMs: 320 })) {
+      playSynthClack(640, 0.065, 0.24);
+    }
+  }
+
+  function playDiscard() {
+    if (!playSample('tile', { vol: 0.78, rate: 0.92, maxMs: 360 })) {
+      playSynthClack(410, 0.085, 0.3);
+    }
+  }
 
   function playTurnChime() {
     const c = getCtx();
-    if (!c || settings.master * settings.sfx <= 0.002) return;
+    if (!c || sfxVol(1) <= 0.005) return;
     const now = c.currentTime;
-    [587.33, 880].forEach((f, idx) => {
+    // Bright unmistakable 3-note rising chime when turn arrives!
+    [523.25, 659.25, 987.77].forEach((f, idx) => {
       const osc = c.createOscillator();
       const g = c.createGain();
-      osc.type = 'sine';
+      osc.type = 'triangle';
       osc.frequency.value = f;
-      const t0 = now + idx * 0.08;
-      g.gain.setValueAtTime(0.0008, t0);
-      g.gain.linearRampToValueAtTime(sfxGain(0.13), t0 + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.22);
+      const t0 = now + idx * 0.075;
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(sfxVol(0.22), t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.28);
       osc.connect(g);
       g.connect(c.destination);
       osc.start(t0);
-      osc.stop(t0 + 0.23);
+      osc.stop(t0 + 0.29);
     });
   }
 
   function playWinFanfare() {
     const c = getCtx();
-    if (!c || settings.master * settings.sfx <= 0.002) return;
+    if (!c || sfxVol(1) <= 0.005) return;
     const now = c.currentTime;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
       const osc = c.createOscillator();
@@ -144,7 +188,7 @@
       osc.type = 'triangle';
       osc.frequency.value = f;
       const t0 = now + idx * 0.09;
-      g.gain.setValueAtTime(sfxGain(0.18), t0);
+      g.gain.setValueAtTime(sfxVol(0.2), t0);
       g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.35);
       osc.connect(g);
       g.connect(c.destination);
@@ -155,14 +199,14 @@
 
   function playError() {
     const c = getCtx();
-    if (!c || settings.master * settings.sfx <= 0.002) return;
+    if (!c || sfxVol(1) <= 0.005) return;
     const now = c.currentTime;
     const osc = c.createOscillator();
     const g = c.createGain();
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(190, now);
     osc.frequency.linearRampToValueAtTime(140, now + 0.16);
-    g.gain.setValueAtTime(sfxGain(0.13), now);
+    g.gain.setValueAtTime(sfxVol(0.13), now);
     g.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
     osc.connect(g);
     g.connect(c.destination);
@@ -170,31 +214,13 @@
     osc.stop(now + 0.19);
   }
 
-  function playTreatClink(scaleOverride) {
-    const c = getCtx();
-    if (!c) return;
-    const sc = typeof scaleOverride === 'number' ? scaleOverride : settings.master * settings.sfx;
-    if (sc <= 0.002) return;
-    const now = c.currentTime;
-    [2480, 2760].forEach((freq, idx) => {
-      const osc = c.createOscillator();
-      const g = c.createGain();
-      osc.type = 'sine';
-      const t0 = now + idx * 0.095;
-      osc.frequency.setValueAtTime(freq, t0);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.96, t0 + 0.18);
-      g.gain.setValueAtTime(0.14 * sc, t0);
-      g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.19);
-      osc.connect(g);
-      g.connect(c.destination);
-      osc.start(t0);
-      osc.stop(t0 + 0.2);
-    });
+  function playTreatClink() {
+    playSample('spoon', { vol: 0.55, rate: 1.35, maxMs: 900 });
   }
 
   function playCoinDing() {
     const c = getCtx();
-    if (!c || settings.master * settings.sfx <= 0.002) return;
+    if (!c || sfxVol(1) <= 0.005) return;
     const now = c.currentTime;
     [1046.5, 1318.5].forEach((freq, idx) => {
       const osc = c.createOscillator();
@@ -202,7 +228,7 @@
       osc.type = 'triangle';
       const t0 = now + idx * 0.06;
       osc.frequency.setValueAtTime(freq, t0);
-      g.gain.setValueAtTime(sfxGain(0.14), t0);
+      g.gain.setValueAtTime(sfxVol(0.15), t0);
       g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.22);
       osc.connect(g);
       g.connect(c.destination);
@@ -213,7 +239,7 @@
 
   function playSipSound() {
     const c = getCtx();
-    if (!c || settings.master * settings.sfx <= 0.002) return;
+    if (!c || sfxVol(1) <= 0.005) return;
     const now = c.currentTime;
     const len = Math.floor(c.sampleRate * 0.16);
     const buf = c.createBuffer(1, len, c.sampleRate);
@@ -227,7 +253,7 @@
     filt.frequency.linearRampToValueAtTime(1450, now + 0.15);
     filt.Q.value = 3.5;
     const g = c.createGain();
-    g.gain.setValueAtTime(sfxGain(0.24), now);
+    g.gain.setValueAtTime(sfxVol(0.26), now);
     g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
     noise.connect(filt);
     filt.connect(g);
@@ -237,7 +263,7 @@
 
   function playBiteSound() {
     const c = getCtx();
-    if (!c || settings.master * settings.sfx <= 0.002) return;
+    if (!c || sfxVol(1) <= 0.005) return;
     const now = c.currentTime;
     [0, 0.085].forEach((offset) => {
       const t0 = now + offset;
@@ -251,7 +277,7 @@
       filt.type = 'highpass';
       filt.frequency.value = 950;
       const g = c.createGain();
-      g.gain.setValueAtTime(sfxGain(0.24), t0);
+      g.gain.setValueAtTime(sfxVol(0.25), t0);
       g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.055);
       noise.connect(filt);
       filt.connect(g);
@@ -261,270 +287,219 @@
   }
 
   function playTimerTick() {
-    playWoodClack(880, 0.03, 0.12);
+    playSynthClack(880, 0.03, 0.14);
   }
 
   function playWheelTick() {
-    playWoodClack(1120, 0.025, 0.14);
+    playSample('tile', { vol: 0.35, rate: 1.45, maxMs: 140 });
   }
 
-  // --- 6 TABLE SOUND REACTIONS ---
+  // --- 6 REAL RECORDED TABLE SOUND REACTIONS ---
   function playTableReaction(id) {
-    const c = getCtx();
-    if (!c || settings.master * settings.sfx <= 0.002) return;
-    const now = c.currentTime;
+    if (!enabled || sfxVol(1) <= 0.005) return;
 
     if (id === 'knock') {
-      // Double heavy fist/tile knock on wooden table ("TAK! TAK!")
-      [0, 0.14].forEach(off => {
-        const t0 = now + off;
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(135, t0);
-        osc.frequency.exponentialRampToValueAtTime(48, t0 + 0.11);
-        g.gain.setValueAtTime(sfxGain(0.42), t0);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(t0);
-        osc.stop(t0 + 0.13);
-      });
+      playSample('knock', { vol: 0.95, maxMs: 1800 });
       return;
     }
-
     if (id === 'rattle') {
-      [510, 630, 470, 690, 550].forEach((f, idx) => {
-        setTimeout(() => playWoodClack(f, 0.045, 0.22), idx * 52);
+      // Multi-tile clatter cascade using real phenolic tile hits + wood rattle!
+      playSample('rattle', { vol: 0.85, maxMs: 1200 });
+      [0, 75, 145, 225, 310].forEach((ms, i) => {
+        setTimeout(() => {
+          playSample('tile', { vol: 0.72, rate: 0.88 + (i % 3) * 0.11, maxMs: 280 });
+        }, ms);
       });
       return;
     }
-
     if (id === 'spoon') {
-      [2520, 2820, 2600].forEach((freq, idx) => {
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = 'sine';
-        const t0 = now + idx * 0.085;
-        osc.frequency.setValueAtTime(freq, t0);
-        g.gain.setValueAtTime(sfxGain(0.16), t0);
-        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.16);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(t0);
-        osc.stop(t0 + 0.17);
-      });
+      // Crisp double tea-bell / spoon call ("Çaycı!")
+      playSample('spoon', { vol: 0.75, rate: 1.25, maxMs: 1100 });
+      setTimeout(() => playSample('spoon', { vol: 0.65, rate: 1.38, maxMs: 1100 }), 170);
       return;
     }
-
     if (id === 'clap') {
-      [0, 0.09, 0.18, 0.28].forEach(off => {
-        const t0 = now + off;
-        const len = Math.floor(c.sampleRate * 0.06);
-        const buf = c.createBuffer(1, len, c.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.3));
-        const src = c.createBufferSource();
-        src.buffer = buf;
-        const filt = c.createBiquadFilter();
-        filt.type = 'bandpass';
-        filt.frequency.value = 1350;
-        const g = c.createGain();
-        g.gain.setValueAtTime(sfxGain(0.24), t0);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06);
-        src.connect(filt);
-        filt.connect(g);
-        g.connect(c.destination);
-        src.start(t0);
-      });
+      playSample('clap', { vol: 0.9, maxMs: 2200 });
       return;
     }
-
     if (id === 'laugh') {
-      [580, 520, 470, 420].forEach((f, idx) => {
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = 'triangle';
-        const t0 = now + idx * 0.095;
-        osc.frequency.setValueAtTime(f, t0);
-        osc.frequency.exponentialRampToValueAtTime(f * 0.8, t0 + 0.075);
-        g.gain.setValueAtTime(sfxGain(0.18), t0);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(t0);
-        osc.stop(t0 + 0.085);
-      });
+      playSample('laugh', { vol: 0.9, maxMs: 2600 });
       return;
     }
-
     if (id === 'sigh') {
-      const osc = c.createOscillator();
-      const g = c.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(310, now);
-      osc.frequency.exponentialRampToValueAtTime(155, now + 0.38);
-      const filt = c.createBiquadFilter();
-      filt.type = 'lowpass';
-      filt.frequency.value = 700;
-      g.gain.setValueAtTime(sfxGain(0.14), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-      osc.connect(filt);
-      filt.connect(g);
-      g.connect(c.destination);
-      osc.start(now);
-      osc.stop(now + 0.41);
+      playSample('boing', { vol: 0.85, maxMs: 1900 });
     }
   }
 
-  // --- KAHVEHANE AMBIENCE GENERATOR ---
+  // --- REAL RECORDED KAHVEHANE / COFFEE SHOP AMBIENCE ---
   function stopAmbience() {
-    clearInterval(ambienceDetailTimer);
-    ambienceDetailTimer = null;
-    if (ambienceNodes) {
-      try { ambienceNodes.src.stop(); } catch (_) {}
-      try { ambienceNodes.gain.disconnect(); } catch (_) {}
-      ambienceNodes = null;
+    if (ambienceAudio) {
+      try { ambienceAudio.pause(); } catch (_) {}
+      ambienceAudio = null;
     }
   }
 
   function syncAmbience() {
-    if (!enabled || !settings.ambienceOn || settings.master * settings.ambience <= 0.005) {
+    const vol = Math.max(0, Math.min(1, settings.master * settings.ambience));
+    if (!enabled || !settings.ambienceOn || vol <= 0.005) {
       stopAmbience();
       return;
     }
-    const c = getCtx();
-    if (!c) return;
+    if (typeof global.Audio === 'undefined') return;
 
-    if (!ambienceNodes) {
-      // 3-second warm room murmur loop (lowpass brown noise)
-      const len = c.sampleRate * 3;
-      const buf = c.createBuffer(1, len, c.sampleRate);
-      const d = buf.getChannelData(0);
-      let lastOut = 0;
-      for (let i = 0; i < len; i++) {
-        const white = Math.random() * 2 - 1;
-        d[i] = (lastOut + 0.02 * white) / 1.02;
-        lastOut = d[i];
-        d[i] *= 1.8;
-      }
-      const src = c.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-
-      const filt = c.createBiquadFilter();
-      filt.type = 'bandpass';
-      filt.frequency.value = 340;
-      filt.Q.value = 0.7;
-
-      const gain = c.createGain();
-      gain.gain.value = ambGain(0.065);
-
-      src.connect(filt);
-      filt.connect(gain);
-      gain.connect(c.destination);
-      src.start();
-      ambienceNodes = { src, gain };
-
-      // Occasional distant kahvehane background clack or tea glass clink
-      ambienceDetailTimer = setInterval(() => {
-        if (!enabled || !settings.ambienceOn) return;
-        const sc = settings.master * settings.ambience * 0.28;
-        if (Math.random() < 0.55) {
-          playWoodClack(440 + Math.random() * 160, 0.05, 0.16, sc);
-        } else {
-          playTreatClink(sc * 0.75);
-        }
-      }, 4800);
-    } else {
-      ambienceNodes.gain.gain.value = ambGain(0.065);
+    if (!ambienceAudio) {
+      ambienceAudio = new global.Audio('https://actions.google.com/sounds/v1/ambiences/coffee_shop.ogg');
+      ambienceAudio.loop = true;
+      ambienceAudio.crossOrigin = 'anonymous';
+    }
+    ambienceAudio.volume = vol;
+    if (ambienceAudio.paused) {
+      const p = ambienceAudio.play();
+      if (p && p.catch) p.catch(() => {});
     }
   }
 
-  // --- 3-STATION PROCEDURAL SYNTH MINI RADIO ---
-  const RADIO_SCALES = {
-    // Nihavend / Rast warm plucked intervals (D4, E4, F4, G4, A4, Bb4, C#5, D5)
-    fasil: [293.66, 329.63, 349.23, 392.00, 440.00, 466.16, 554.37, 587.33],
-    // Lo-fi cozy jazz chords
-    lofi: [
-      [293.66, 349.23, 440.00, 523.25], // Dm7
-      [246.94, 349.23, 392.00, 493.88], // G7
-      [261.63, 329.63, 392.00, 493.88], // Cmaj7
-      [220.00, 261.63, 329.63, 392.00]  // Am7
-    ],
-    // Dreamy acoustic night arpeggio
-    night: [220.00, 261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 261.63]
-  };
-
-  function stopRadio() {
-    clearInterval(radioTimer);
-    radioTimer = null;
+  // --- REAL LIVE INTERNET RADIO PLAYER (MP3 / AAC / HLS .m3u8) ---
+  function notifyRadioStatus(text, isErr) {
+    if (radioStatusCb) radioStatusCb(text, !!isErr);
   }
 
+  function destroyHls() {
+    if (hlsInstance) {
+      try { hlsInstance.destroy(); } catch (_) {}
+      hlsInstance = null;
+    }
+  }
+
+  function stopRadio() {
+    destroyHls();
+    if (radioAudio) {
+      try {
+        radioAudio.pause();
+        radioAudio.removeAttribute('src');
+        radioAudio.load();
+      } catch (_) {}
+      radioAudio = null;
+    }
+  }
+
+  function getActiveRadioTarget() {
+    if (settings.radioStation === 'off') return null;
+    if (settings.radioStation === 'custom' && settings.customRadioUrl) {
+      return { name: settings.customRadioName || 'Canlı Radyo', url: settings.customRadioUrl };
+    }
+    return PRESET_RADIOS.find(r => r.id === settings.radioStation) || null;
+  }
+
+  let currentPlayingUrl = '';
+
   function syncRadio() {
+    const target = getActiveRadioTarget();
+    const vol = Math.max(0, Math.min(1, settings.master * settings.radio));
+
+    if (!enabled || !target || !target.url) {
+      currentPlayingUrl = '';
+      stopRadio();
+      notifyRadioStatus('Radyo kapalı.');
+      return;
+    }
+
+    if (typeof global.Audio === 'undefined') return;
+
+    // If already streaming the exact same URL, just adjust volume smoothly!
+    if (radioAudio && currentPlayingUrl === target.url) {
+      radioAudio.volume = vol;
+      if (radioAudio.paused && vol > 0.005) {
+        radioAudio.play().catch(() => {});
+      }
+      return;
+    }
+
     stopRadio();
-    const st = settings.radioStation;
-    if (!enabled || !st || st === 'off' || settings.master * settings.radio <= 0.005) return;
+    currentPlayingUrl = target.url;
+    notifyRadioStatus(`📻 Bağlanıyor: ${target.name}...`);
 
-    radioStep = 0;
-    const intervalMs = st === 'lofi' ? 1600 : st === 'fasil' ? 420 : 620;
+    const audio = new global.Audio();
+    audio.volume = vol;
+    audio.preload = 'auto';
+    radioAudio = audio;
 
-    radioTimer = setInterval(() => {
-      if (!enabled || settings.radioStation !== st) {
-        stopRadio();
-        return;
-      }
-      const c = getCtx();
-      if (!c) return;
-      const now = c.currentTime;
-      const vol = radioGain(0.055);
-      if (vol <= 0.001) return;
+    audio.addEventListener('playing', () => {
+      notifyRadioStatus(`🟢 Canlı Yayında: ${target.name}`);
+    });
 
-      if (st === 'fasil') {
-        const notes = RADIO_SCALES.fasil;
-        const idx = [0, 2, 3, 4, 3, 2, 4, 6, 7, 4, 3, 1, 0, 4, 2, 0][radioStep % 16];
-        radioStep++;
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(notes[idx], now);
-        g.gain.setValueAtTime(vol * 1.1, now);
-        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.38);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(now);
-        osc.stop(now + 0.39);
-      } else if (st === 'lofi') {
-        const chord = RADIO_SCALES.lofi[radioStep % RADIO_SCALES.lofi.length];
-        radioStep++;
-        chord.forEach(freq => {
-          const osc = c.createOscillator();
-          const g = c.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now);
-          g.gain.setValueAtTime(0.0005, now);
-          g.gain.linearRampToValueAtTime(vol * 0.45, now + 0.08);
-          g.gain.exponentialRampToValueAtTime(0.0005, now + 1.5);
-          osc.connect(g);
-          g.connect(c.destination);
-          osc.start(now);
-          osc.stop(now + 1.55);
+    audio.addEventListener('error', () => {
+      notifyRadioStatus(`⚠️ ${target.name} yayınına şu an ulaşılamadı, başka istasyon deneyin.`, true);
+    });
+
+    const isM3u8 = target.url.includes('.m3u8');
+    if (isM3u8 && global.Hls && global.Hls.isSupported()) {
+      const hls = new global.Hls({ enableWorker: true });
+      hlsInstance = hls;
+      hls.loadSource(target.url);
+      hls.attachMedia(audio);
+      hls.on(global.Hls.Events.MANIFEST_PARSED, () => {
+        audio.play().catch(() => {
+          notifyRadioStatus(`▶️ Çalmak için sayfaya veya istasyona tekrar tıklayın: ${target.name}`);
         });
-      } else if (st === 'night') {
-        const freq = RADIO_SCALES.night[radioStep % RADIO_SCALES.night.length];
-        radioStep++;
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        g.gain.setValueAtTime(vol * 0.85, now);
-        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.58);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(now);
-        osc.stop(now + 0.6);
-      }
-    }, intervalMs);
+      });
+      hls.on(global.Hls.Events.ERROR, (_, data) => {
+        if (data && data.fatal) {
+          notifyRadioStatus(`⚠️ ${target.name} HLS bağlantısı kesildi.`, true);
+        }
+      });
+    } else {
+      audio.src = target.url;
+      audio.play().catch(() => {
+        notifyRadioStatus(`⚠️ ${target.name} başlatılamadı (başka bir radyo seçin).`, true);
+      });
+    }
+  }
+
+  /**
+   * Searches real live HTTPS radio stations worldwide / in Turkey via Radio Browser API mirrors.
+   */
+  async function searchLiveRadios(queryText) {
+    const q = encodeURIComponent(String(queryText || '').trim());
+    const mirrors = [
+      'https://de1.api.radio-browser.info',
+      'https://fi1.api.radio-browser.info',
+      'https://at1.api.radio-browser.info'
+    ];
+    const path = q
+      ? `/json/stations/search?name=${q}&is_https=true&hidebroken=true&order=clickcount&reverse=true&limit=14`
+      : `/json/stations/search?countrycode=TR&is_https=true&hidebroken=true&order=clickcount&reverse=true&limit=14`;
+
+    for (const base of mirrors) {
+      try {
+        const res = await fetch(base + path);
+        if (!res.ok) continue;
+        const list = await res.json();
+        if (Array.isArray(list)) {
+          return list
+            .filter(st => st.url_resolved && st.url_resolved.startsWith('https://'))
+            .map(st => ({
+              name: st.name.trim(),
+              country: st.countrycode || '',
+              url: st.url_resolved
+            }));
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  function playCustomRadioStream(name, url) {
+    settings.radioStation = 'custom';
+    settings.customRadioName = name;
+    settings.customRadioUrl = url;
+    currentPlayingUrl = '';
+    saveSettings();
+    syncRadio();
+  }
+
+  function onRadioStatus(fn) {
+    radioStatusCb = fn;
   }
 
   function updateAudioSettings(partial) {
@@ -555,6 +530,7 @@
   }
 
   global.OkeyAudio = {
+    PRESET_RADIOS,
     playRackSlide,
     playDraw,
     playDiscard,
@@ -568,6 +544,9 @@
     playTimerTick,
     playWheelTick,
     playTableReaction,
+    searchLiveRadios,
+    playCustomRadioStream,
+    onRadioStatus,
     updateAudioSettings,
     getAudioSettings,
     syncAmbience,
