@@ -158,6 +158,23 @@
     wheelAngle: 0,
     wheelSpinning: false,
 
+    activeQuickChatCat: 'muhabbet',
+    quickDeckOpen: true,
+    lastQuickChatAt: 0,
+
+    radioSyncEnabled: true,
+    radioCollapsed: false,
+    appliedTableRadioRev: -1,
+    tableRadio: {
+      rev: 0,
+      stationId: 'off',
+      shortName: 'Kapalı',
+      fullName: 'Kapalı',
+      freq: 87.5,
+      url: '',
+      tunedBy: ''
+    },
+
     treatTarget: 'self',
     seatTreats: {},
     seatBubbles: {},
@@ -255,12 +272,19 @@
       'btn-start-quick', 'btn-create-room', 'btn-join-room',
       'lobby-subtitle', 'lobby-room-code', 'lobby-seats', 'lobby-host-controls', 'lobby-guest-msg',
       'btn-fill-bots', 'btn-launch-online',
-      'felt-table', 'board-101-melds', 'seat-top', 'seat-left', 'seat-right',
+      'felt-table',
+      'table-radio-widget', 'btn-radio-power', 'radio-power-led', 'btn-radio-drawer', 'radio-listeners-count',
+      'btn-radio-collapse', 'radio-dial-glass', 'radio-dial-needle', 'radio-station-title', 'radio-freq-badge',
+      'radio-tuned-by', 'radio-controls-body', 'btn-radio-prev', 'btn-radio-next', 'btn-radio-mute',
+      'table-radio-vol', 'btn-radio-open-list', 'table-radio-popover', 'btn-close-radio-popover',
+      'chk-radio-table-sync', 'table-radio-listeners-list', 'table-radio-presets',
+      'table-radio-search-input', 'btn-table-radio-search', 'table-radio-search-results',
+      'board-101-melds', 'seat-top', 'seat-left', 'seat-right',
       'discard-top-left', 'discard-top-right', 'discard-bottom-left', 'discard-bottom-right',
       'gosterge-slot', 'deck-pile', 'deck-count', 'finish-stack-wrap', 'finish-dropzone',
       'round-label', 'okey-indicator-text', 'turn-status-text',
       'turn-timer-pill', 'pot-info-pill', 'my-turn-banner', 'table-toast', 'treat-fx-layer',
-      'my-seat-info', 'my-name-label', 'my-team-pill', 'my-title-label', 'my-score-label',
+      'my-seat-info', 'my-name-label', 'my-team-pill', 'my-title-label', 'my-score-label', 'my-radio-pill',
       'my-cifte-badge', 'my-treats-tray',
       'rack-actions-frame', 'badge-101-calc', 'btn-sort-runs', 'btn-sort-pairs', 'btn-flip-okey',
       'btn-gosterge', 'btn-cifte-declare',
@@ -269,7 +293,8 @@
       'wooden-rack', 'rack-row-0', 'rack-row-1',
       'btn-toggle-reactions', 'reaction-panel', 'btn-close-reactions',
       'btn-toggle-treats', 'treat-panel', 'btn-close-treats', 'treat-targets', 'treat-items-grid',
-      'btn-toggle-chat', 'chat-unread', 'chat-panel', 'btn-close-chat',
+      'btn-toggle-chat', 'chat-unread', 'chat-panel', 'btn-toggle-quick-deck', 'btn-close-chat',
+      'quick-chat-deck', 'quick-chat-tabs', 'quick-phrases-grid',
       'chat-messages', 'chat-form', 'chat-input',
       'modal-result', 'result-title', 'result-subtitle', 'winning-hand-preview',
       'score-table-body', 'btn-next-round', 'btn-back-lobby',
@@ -307,6 +332,8 @@
     bindProfileAndBackupEvents();
     bindSettingsEvents();
     bindTableEvents();
+    bindQuickChatDeckEvents();
+    bindTableRadioEvents();
     bindNetworkEvents();
     ensureRackSlotCapacity(15);
 
@@ -615,6 +642,7 @@
         state.mode = 'guest';
         state.mySeatIndex = welcome.seatIndex;
         applyLobbyPayload(welcome.lobby);
+        reportMyListeningRadio();
         showHomeStatus('');
         if (welcome.inGame && welcome.view) {
           applyGameView(welcome.view);
@@ -712,6 +740,9 @@
     state.islekCeza101 = !!lobby.islekCeza101;
     state.turnSeconds = lobby.turnSeconds || 0;
     state.potStake = lobby.potStake || 0;
+    if (lobby.tableRadio && typeof lobby.tableRadio === 'object') {
+      state.tableRadio = lobby.tableRadio;
+    }
     state.seats = lobby.seats;
   }
 
@@ -923,6 +954,12 @@
         handleHostTreatSend(seat.seatIndex, seat.name, data.treatId, data.targets);
       } else if (data.type === 'TREAT_CONSUME') {
         handleHostTreatConsume(seat.seatIndex, data.uid);
+      } else if (data.type === 'CHANGE_TABLE_RADIO') {
+        handleHostTableRadioChange(seat.seatIndex, seat.name, data.radio);
+      } else if (data.type === 'UPDATE_RADIO_STATUS') {
+        seat.radioInfo = sanitizeIncomingRadioInfo(data.radioInfo);
+        if (state.authRound) syncAllViews();
+        else broadcastLobbyState();
       } else if (data.type === 'UPDATE_COSMETICS') {
         if (data.avatarId) seat.avatarId = getAvatarMeta(data.avatarId).id;
         if (data.throwAnimId) seat.throwAnimId = getThrowMeta(data.throwAnimId).id;
@@ -996,6 +1033,10 @@
         playTreatEvent(data.event);
       } else if (data.type === 'TREAT_CONSUME_BROADCAST') {
         applyLocalTreatConsume(data.seatIndex, data.uid);
+      } else if (data.type === 'TABLE_RADIO_BROADCAST') {
+        if (data.tableRadio && typeof data.tableRadio === 'object') {
+          applyIncomingTableRadio(data.tableRadio, false);
+        }
       } else if (data.type === 'KICKED') {
         alert('Masa sahibi tarafından odadan çıkarıldınız.');
         leaveToMainMenu();
@@ -1021,6 +1062,7 @@
       islekCeza101: state.islekCeza101,
       turnSeconds: state.turnSeconds,
       potStake: state.potStake,
+      tableRadio: state.tableRadio,
       seats: state.seats.map(s => ({
         seatIndex: s.seatIndex,
         name: s.name,
@@ -1028,7 +1070,8 @@
         score: s.score,
         avatarId: s.avatarId || 'letter',
         throwAnimId: s.throwAnimId || 'standard',
-        title: s.title || ''
+        title: s.title || '',
+        radioInfo: s.radioInfo || null
       }))
     };
   }
@@ -1061,6 +1104,7 @@
     const initScore = state.gameType === '101' ? 0 : state.startScore;
     if (resetScores) {
       for (const s of state.seats) s.score = initScore;
+      syncInitialTableRadioOnHost();
       const curMatchKey = 'm' + state.matchId;
       if (state.potStake > 0) {
         if (state.paidPotMatchKey !== curMatchKey) {
@@ -1128,6 +1172,7 @@
       isPaired: state.isPaired,
       potStake: state.potStake,
       totalPot: state.totalPot,
+      tableRadio: state.tableRadio,
       turnSeconds: state.turnSeconds,
       turnRemainingMs: state.turnDeadline ? Math.max(0, state.turnDeadline - Date.now()) : null,
       roundKey: 'm' + state.matchId + '_' + (is101 ? '101_' : 'cls_') + 'r' + r.roundNumber + '_d' + r.dealerIndex,
@@ -1166,6 +1211,7 @@
         avatarId: s.avatarId || 'letter',
         throwAnimId: s.throwAnimId || 'standard',
         title: s.title || '',
+        radioInfo: s.radioInfo || null,
         tileCount: r.hands[idx].length,
         declaredCifte: r.declaredCifte[idx],
         openedMode: is101 ? r.openedModes[idx] : null
@@ -1885,6 +1931,10 @@
       state.guestLocalDeadline = Date.now() + v.turnRemainingMs;
     }
 
+    if (v.tableRadio && typeof v.tableRadio === 'object' && v.tableRadio.rev !== state.appliedTableRadioRev) {
+      applyIncomingTableRadio(v.tableRadio, true);
+    }
+
     ensureRackSlotCapacity(state.gameType === '101' ? 16 : 15);
 
     // Audio & Progression tracking on state transitions
@@ -2312,6 +2362,11 @@
     }
 
     dom['my-score-label'].textContent = is101 ? `${me.score} Ceza` : `${me.score} Puan`;
+    if (dom['my-radio-pill']) {
+      const myRad = me.radioInfo && me.radioInfo.active && me.radioInfo.shortName ? me.radioInfo.shortName : '';
+      dom['my-radio-pill'].textContent = myRad ? `📻 ${myRad}` : '';
+      dom['my-radio-pill'].classList.toggle('hidden', !myRad);
+    }
     dom['my-seat-info'].classList.toggle('active-turn', isMyTurn);
     dom['my-seat-info'].dataset.seatIndex = String(myIdx);
 
@@ -2410,6 +2465,8 @@
       renderDiscardZone(dom['discard-top-left'], v.discards[topIdx], v.players[topIdx].name + ' Attı', false, false);
       renderDiscardZone(dom['discard-bottom-left'], v.discards[leftIdx], 'Soldan Al', canDraw, false);
     }
+
+    renderTabletopRadio();
   }
 
   function render101TableMeldsBoard(v, is101, canDiscard) {
@@ -2491,6 +2548,13 @@
     }
 
     const scoreUnit = is101 ? 'Ceza' : 'Puan';
+    const oppRadio = player.radioInfo && player.radioInfo.active && player.radioInfo.shortName
+      ? player.radioInfo
+      : null;
+    const radioPillHtml = oppRadio
+      ? `<span class="seat-radio-pill clickable-radio" title="${escapeHtml(player.name)} şu an ${escapeHtml(oppRadio.shortName)} dinliyor — Aynı radyoyu açmak için tıkla!">📻 ${escapeHtml(oppRadio.shortName)}</span>`
+      : '';
+
     el.innerHTML = `
       <div class="seat-avatar${frameCls}">${escapeHtml(badgeText)}</div>
       <div class="seat-details">
@@ -2500,11 +2564,20 @@
         </div>
         ${titleHtml}
         <small>${player.score} ${scoreUnit}</small>
+        ${radioPillHtml}
       </div>
       ${tagHtml}
       <div class="seat-treats-tray"></div>
       <button type="button" class="seat-treat-btn" title="${escapeHtml(player.name)} oyuncusuna ikram gönder">☕</button>
     `;
+
+    const rPillEl = el.querySelector('.seat-radio-pill');
+    if (rPillEl && oppRadio) {
+      rPillEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        joinPlayerRadioStation(oppRadio, player.name);
+      });
+    }
 
     renderSeatTreatsInto(el.querySelector('.seat-treats-tray'), player.seatIndex);
     el.querySelector('.seat-treat-btn').addEventListener('click', (e) => {
@@ -2724,8 +2797,8 @@
 
   // --- TABLE & REACTION EVENTS ---
   function closeSidePopoversExcept(keepId) {
-    ['reaction-panel', 'treat-panel', 'chat-panel'].forEach(id => {
-      if (id !== keepId) dom[id].classList.add('hidden');
+    ['reaction-panel', 'treat-panel', 'chat-panel', 'table-radio-popover'].forEach(id => {
+      if (id !== keepId && dom[id]) dom[id].classList.add('hidden');
     });
   }
 
@@ -2888,10 +2961,6 @@
     });
     dom['btn-close-chat'].addEventListener('click', () => dom['chat-panel'].classList.add('hidden'));
 
-    document.querySelectorAll('.quick-phrases button').forEach(btn => {
-      btn.addEventListener('click', () => submitChatText(btn.dataset.msg));
-    });
-
     dom['chat-form'].addEventListener('submit', (e) => {
       e.preventDefault();
       const txt = dom['chat-input'].value.trim();
@@ -2940,6 +3009,535 @@
       void dom['felt-table'].offsetWidth;
       dom['felt-table'].classList.add('table-shake');
     }
+  }
+
+  // --- CATEGORIZED QUICK CHAT DECK & TABLETOP INTERACTIVE RADIO ---
+  const QUICK_CHAT_CATEGORIES = {
+    muhabbet: [
+      { icon: '👋', label: 'Selamün aleyküm!', msg: 'Selamün aleyküm beyler! 👋' },
+      { icon: '🍀', label: 'İyi oyunlar, bol şans!', msg: 'İyi oyunlar, bol şans! 🍀' },
+      { icon: '🤝', label: 'Elinize sağlık!', msg: 'Elinize sağlık! 🤝' },
+      { icon: '☕', label: 'Çaylar benden!', msg: 'Çaylar benden, afiyet olsun! ☕' },
+      { icon: '🙏', label: 'Eyvallah usta!', msg: 'Eyvallah usta, sağ olasın! 🙏' },
+      { icon: '🎉', label: 'Hoş geldiniz!', msg: 'Hoş geldiniz masaya! 🎉' },
+      { icon: '😄', label: 'Keyifler nasıl?', msg: 'Keyifler nasıl millet? 😄' },
+      { icon: '📻', label: 'Radyo çok iyi!', msg: 'Radyo çok iyi gidiyor! 📻' }
+    ],
+    laf: [
+      { icon: '👀', label: 'Taş saklama usta!', msg: 'Taş saklama usta, görüyoz! 👀' },
+      { icon: '🔥', label: 'O taşı atma yanarsın!', msg: 'O taşı atma yanarsın! 🔥' },
+      { icon: '😉', label: 'Okey bende zorlama!', msg: 'Okey bende, hiç zorlamayın 😉' },
+      { icon: '⚡', label: 'Seri dön çay soğudu!', msg: 'Hadi seri dönelim, çay soğudu! ⚡' },
+      { icon: '😎', label: 'Ağır ol şampiyon!', msg: 'Ağır ol şampiyon, el bizde! 😎' },
+      { icon: '🎲', label: 'Şansın yaver gitti!', msg: 'Şansın yaver gitti bu el! 🎲' },
+      { icon: '⚠️', label: 'İşlek atma ceza yersin!', msg: 'İşlek taş atma ceza yersin! ⚠️' },
+      { icon: '💥', label: 'Yan masadan duyuldu!', msg: 'Yan masadan duyuldu o taş! 💥' }
+    ],
+    oyun: [
+      { icon: '🚨', label: 'Tek taşa kaldım!', msg: 'Tek taşa kaldım, dikkat! 🚨' },
+      { icon: '💣', label: 'Çifte gidiyorum!', msg: 'Çifte gidiyorum, kemerleri bağlayın! 💣' },
+      { icon: '🤝', label: 'Ortak bende iş var!', msg: 'Ortak bende iş var, paslaşalım! 🤝' },
+      { icon: '🛡️', label: 'Ortak elini bozma!', msg: 'Ortak sakın bozma elini! 🛡️' },
+      { icon: '📈', label: 'Barajı geçtim açıyorum!', msg: 'Barajı geçtim, açıyorum! 📈' },
+      { icon: '🧩', label: 'İşlek taşlara dikkat!', msg: 'El açıldı, işlek taşlara dikkat! 🧩' },
+      { icon: '⭐', label: 'Gösterge bende!', msg: 'Gösterge bende, puanı kaptım! ⭐' },
+      { icon: '🧱', label: 'Bu el bitmez!', msg: 'Bu el bitmez, ortada taş kalmadı! 🧱' }
+    ],
+    tepki: [
+      { icon: '😅', label: 'Taş gelmiyor arkadaş!', msg: 'Eyvah taş gelmiyor arkadaş! 😅' },
+      { icon: '😱', label: 'Nasıl bitti o el?!', msg: 'Nasıl bitti o el öyle?! 😱' },
+      { icon: '🤦', label: 'Yanlış taşı attık...', msg: 'Yanlış taşı attık iyi mi... 🤦' },
+      { icon: '🎯', label: 'Son taşta yakaladım!', msg: 'Son taşta yakaladım vallahi! 🎯' },
+      { icon: '👏', label: 'Helal, usta işi bitiş!', msg: 'Helal olsun, usta işi bitiş! 👏' },
+      { icon: '🔥', label: 'Elim yanıyor!', msg: 'Elim yanıyor, tutabilene aşk olsun! 🔥' },
+      { icon: '👑', label: 'Okeyi attı, saygı!', msg: 'Okeyi attı adam, saygı duruşu! 👑' },
+      { icon: '💪', label: 'Rövanşı alırım!', msg: 'Bir dahaki el rövanşı alırım! 💪' }
+    ]
+  };
+
+  function renderQuickPhrasesGrid() {
+    const grid = dom['quick-phrases-grid'];
+    if (!grid) return;
+    grid.innerHTML = '';
+    const list = QUICK_CHAT_CATEGORIES[state.activeQuickChatCat] || QUICK_CHAT_CATEGORIES.muhabbet;
+    for (const item of list) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'qphrase-chip';
+      btn.title = item.msg;
+      btn.innerHTML = `<span class="qphrase-icon">${item.icon}</span><span class="qphrase-text">${escapeHtml(item.label)}</span>`;
+      btn.addEventListener('click', () => {
+        const now = Date.now();
+        if (now - state.lastQuickChatAt < 450) return;
+        state.lastQuickChatAt = now;
+        AudioFX.playRackSlide();
+        submitChatText(item.msg);
+      });
+      grid.appendChild(btn);
+    }
+  }
+
+  function bindQuickChatDeckEvents() {
+    renderQuickPhrasesGrid();
+
+    if (dom['btn-toggle-quick-deck']) {
+      dom['btn-toggle-quick-deck'].addEventListener('click', () => {
+        state.quickDeckOpen = !state.quickDeckOpen;
+        dom['btn-toggle-quick-deck'].classList.toggle('active', state.quickDeckOpen);
+        dom['quick-chat-deck'].classList.toggle('hidden', !state.quickDeckOpen);
+        scrollChatToBottom();
+      });
+    }
+
+    if (dom['quick-chat-tabs']) {
+      dom['quick-chat-tabs'].querySelectorAll('.qchat-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          state.activeQuickChatCat = tab.dataset.qcat || 'muhabbet';
+          dom['quick-chat-tabs'].querySelectorAll('.qchat-tab').forEach(t => {
+            t.classList.toggle('active', t === tab);
+          });
+          renderQuickPhrasesGrid();
+        });
+      });
+    }
+  }
+
+  // --- TABLETOP VINTAGE KAHVEHANE RADIO & SHARED MULTIPLAYER LISTENING ---
+  function sanitizeIncomingRadioInfo(info) {
+    if (!info || typeof info !== 'object' || !info.active) {
+      return { active: false, stationId: 'off', shortName: '', url: '' };
+    }
+    return {
+      active: true,
+      stationId: String(info.stationId || 'custom').slice(0, 24),
+      shortName: String(info.shortName || 'Canlı Radyo').slice(0, 22),
+      freq: Number.isFinite(info.freq) ? info.freq : 100.0,
+      url: String(info.url || '').startsWith('https://') ? String(info.url).slice(0, 320) : ''
+    };
+  }
+
+  function syncBotsWithTableRadio() {
+    if (state.mode === 'guest') return;
+    const tr = state.tableRadio;
+    const botRadio = (tr && tr.stationId !== 'off' && tr.url)
+      ? { active: true, stationId: tr.stationId, shortName: tr.shortName, freq: tr.freq, url: tr.url }
+      : { active: false, stationId: 'off', shortName: '', url: '' };
+    for (const s of state.seats) {
+      if (s.type === 'bot') {
+        s.radioInfo = botRadio;
+      }
+    }
+  }
+
+  function syncInitialTableRadioOnHost() {
+    const myInfo = AudioFX.getCurrentListeningInfo();
+    if (state.seats[state.mySeatIndex]) {
+      state.seats[state.mySeatIndex].radioInfo = sanitizeIncomingRadioInfo(myInfo);
+    }
+    if (myInfo.active && myInfo.url) {
+      state.tableRadio = {
+        rev: (state.tableRadio.rev || 0) + 1,
+        stationId: myInfo.stationId,
+        shortName: myInfo.shortName,
+        fullName: myInfo.fullName,
+        freq: myInfo.freq || 91.2,
+        url: myInfo.url,
+        tunedBy: state.nickname
+      };
+    } else if (!state.tableRadio || typeof state.tableRadio.rev !== 'number') {
+      state.tableRadio = {
+        rev: 1,
+        stationId: 'off',
+        shortName: 'Kapalı',
+        fullName: 'Kapalı',
+        freq: 87.5,
+        url: '',
+        tunedBy: ''
+      };
+    }
+    state.appliedTableRadioRev = state.tableRadio.rev;
+    syncBotsWithTableRadio();
+  }
+
+  function reportMyListeningRadio() {
+    const myInfo = sanitizeIncomingRadioInfo(AudioFX.getCurrentListeningInfo());
+    if (state.mode === 'guest') {
+      state.net.sendToHost({ type: 'UPDATE_RADIO_STATUS', radioInfo: myInfo });
+      if (state.view && state.view.players[state.view.mySeatIndex]) {
+        state.view.players[state.view.mySeatIndex].radioInfo = myInfo;
+      }
+    } else {
+      if (state.seats && state.seats[state.mySeatIndex]) {
+        state.seats[state.mySeatIndex].radioInfo = myInfo;
+      }
+      if (state.authRound) syncAllViews();
+      else if (state.mode === 'host') broadcastLobbyState();
+    }
+    renderTabletopRadio();
+  }
+
+  function handleHostTableRadioChange(seatIndex, senderName, radioPayload) {
+    if (!radioPayload || typeof radioPayload !== 'object') return;
+    const stId = String(radioPayload.stationId || 'off').slice(0, 24);
+    let nextRadio = null;
+
+    if (stId === 'off') {
+      nextRadio = {
+        rev: (state.tableRadio.rev || 0) + 1,
+        stationId: 'off',
+        shortName: 'Kapalı',
+        fullName: 'Kapalı',
+        freq: 87.5,
+        url: '',
+        tunedBy: senderName
+      };
+    } else if (stId === 'custom') {
+      const cleanUrl = String(radioPayload.url || '');
+      if (!cleanUrl.startsWith('https://')) return;
+      const cName = String(radioPayload.shortName || radioPayload.fullName || 'Canlı Radyo').slice(0, 22);
+      nextRadio = {
+        rev: (state.tableRadio.rev || 0) + 1,
+        stationId: 'custom',
+        shortName: cName,
+        fullName: cName,
+        freq: 107.6,
+        url: cleanUrl.slice(0, 320),
+        tunedBy: senderName
+      };
+    } else {
+      const preset = AudioFX.PRESET_RADIOS.find(r => r.id === stId);
+      if (!preset) return;
+      nextRadio = {
+        rev: (state.tableRadio.rev || 0) + 1,
+        stationId: preset.id,
+        shortName: preset.shortName || preset.name,
+        fullName: preset.name,
+        freq: preset.freq || 95.0,
+        url: preset.url,
+        tunedBy: senderName
+      };
+    }
+
+    state.tableRadio = nextRadio;
+    syncBotsWithTableRadio();
+
+    if (state.mode === 'host') {
+      state.net.broadcastFromHost({ type: 'TABLE_RADIO_BROADCAST', tableRadio: nextRadio });
+    }
+
+    const msg = nextRadio.stationId === 'off'
+      ? `📻 ${senderName} masa radyosunu kapattı.`
+      : `📻 ${senderName} masa radyosunu değiştirdi: ${nextRadio.shortName} (${nextRadio.freq.toFixed(1)} FM)`;
+    broadcastToast(msg);
+
+    applyIncomingTableRadio(nextRadio, false);
+    if (state.authRound) syncAllViews();
+  }
+
+  function applyIncomingTableRadio(tr, silentClick) {
+    state.tableRadio = tr;
+    state.appliedTableRadioRev = tr.rev;
+
+    if (state.radioSyncEnabled) {
+      if (!silentClick) AudioFX.playRadioSwitchClick(tr.stationId !== 'off');
+      if (tr.stationId === 'off') {
+        AudioFX.updateAudioSettings({ radioStation: 'off' });
+      } else if (tr.stationId === 'custom' && tr.url) {
+        AudioFX.updateAudioSettings({ radioMuted: false });
+        AudioFX.playCustomRadioStream(tr.shortName || 'Canlı Radyo', tr.url);
+      } else {
+        AudioFX.updateAudioSettings({ radioStation: tr.stationId, radioMuted: false });
+      }
+      reportMyListeningRadio();
+    } else {
+      renderTabletopRadio();
+    }
+  }
+
+  function requestTableOrPersonalRadioTune(targetPayload) {
+    AudioFX.playRadioSwitchClick(targetPayload.stationId !== 'off');
+    if (state.radioSyncEnabled && state.view) {
+      if (state.mode === 'guest') {
+        state.net.sendToHost({ type: 'CHANGE_TABLE_RADIO', radio: targetPayload });
+      } else {
+        const myName = (state.seats[state.mySeatIndex] && state.seats[state.mySeatIndex].name) || state.nickname;
+        handleHostTableRadioChange(state.mySeatIndex, myName, targetPayload);
+      }
+      return;
+    }
+
+    // Personal-only tune (Ortak Masa Radyosu unchecked, or currently on home menu)
+    if (targetPayload.stationId === 'off') {
+      AudioFX.updateAudioSettings({ radioStation: 'off' });
+    } else if (targetPayload.stationId === 'custom' && targetPayload.url) {
+      AudioFX.updateAudioSettings({ radioMuted: false });
+      AudioFX.playCustomRadioStream(targetPayload.shortName || 'Canlı Radyo', targetPayload.url);
+    } else {
+      AudioFX.updateAudioSettings({ radioStation: targetPayload.stationId, radioMuted: false });
+    }
+    reportMyListeningRadio();
+  }
+
+  function joinPlayerRadioStation(oppRadio, ownerName) {
+    if (!oppRadio || !oppRadio.active) return;
+    AudioFX.playRadioSwitchClick(true);
+    if (oppRadio.stationId === 'custom' && oppRadio.url) {
+      AudioFX.updateAudioSettings({ radioMuted: false });
+      AudioFX.playCustomRadioStream(oppRadio.shortName || 'Canlı Radyo', oppRadio.url);
+    } else if (oppRadio.stationId && oppRadio.stationId !== 'off') {
+      AudioFX.updateAudioSettings({ radioStation: oppRadio.stationId, radioMuted: false });
+    }
+    showTableToast(`🎧 ${ownerName} ile aynı radyoya geçildi: ${oppRadio.shortName}`);
+    reportMyListeningRadio();
+  }
+
+  function stepRadioStation(dir) {
+    const activePresets = AudioFX.PRESET_RADIOS.filter(r => r.id !== 'off');
+    if (activePresets.length === 0) return;
+    const curId = state.radioSyncEnabled && state.tableRadio && state.tableRadio.stationId !== 'off'
+      ? state.tableRadio.stationId
+      : AudioFX.getAudioSettings().radioStation;
+    let idx = activePresets.findIndex(r => r.id === curId);
+    if (idx === -1) {
+      idx = dir >= 0 ? 0 : activePresets.length - 1;
+    } else {
+      idx = (idx + dir + activePresets.length) % activePresets.length;
+    }
+    requestTableOrPersonalRadioTune({ stationId: activePresets[idx].id });
+  }
+
+  function renderTabletopRadio() {
+    const widget = dom['table-radio-widget'];
+    if (!widget) return;
+
+    const s = AudioFX.getAudioSettings();
+    const myListening = AudioFX.getCurrentListeningInfo();
+    const displaySource = state.radioSyncEnabled && state.view && state.tableRadio
+      ? state.tableRadio
+      : myListening;
+
+    const isStationOn = state.radioSyncEnabled && state.view && state.tableRadio
+      ? state.tableRadio.stationId !== 'off'
+      : myListening.stationId !== 'off';
+    const isAudibleHere = myListening.active;
+
+    widget.classList.toggle('is-playing', isStationOn && isAudibleHere);
+    widget.classList.toggle('collapsed', !!state.radioCollapsed);
+
+    const freq = (isStationOn && displaySource.freq) ? displaySource.freq : 87.5;
+    const pct = Math.max(3, Math.min(96, ((freq - 87.5) / (108.0 - 87.5)) * 93 + 3));
+    dom['radio-dial-needle'].style.left = pct.toFixed(1) + '%';
+
+    if (!isStationOn) {
+      dom['radio-station-title'].textContent = 'RADYO KAPALI';
+      dom['radio-freq-badge'].textContent = 'OFF';
+    } else {
+      const label = displaySource.shortName || displaySource.fullName || 'Canlı Radyo';
+      dom['radio-station-title'].textContent = s.radioMuted ? `🔇 ${label}` : label;
+      dom['radio-freq-badge'].textContent = `${freq.toFixed(1)}`;
+    }
+
+    // Count how many players at the table are actively listening to a radio
+    const players = (state.view && state.view.players) || [];
+    let activeListeners = 0;
+    for (const p of players) {
+      if (p.radioInfo && p.radioInfo.active) activeListeners++;
+    }
+    dom['radio-listeners-count'].textContent = String(activeListeners);
+
+    if (!isStationOn) {
+      dom['radio-tuned-by'].textContent = 'Açmak için ⏻ veya 1-5 tuşuna bas';
+    } else if (!state.radioSyncEnabled) {
+      dom['radio-tuned-by'].textContent = `🎧 Kişisel Mod · Masada ${activeListeners} kişi dinliyor`;
+    } else if (state.tableRadio && state.tableRadio.tunedBy) {
+      dom['radio-tuned-by'].textContent = `📻 ${state.tableRadio.tunedBy} açtı · ${activeListeners} kişi dinliyor`;
+    } else {
+      dom['radio-tuned-by'].textContent = `🎧 Ortak Masa · ${activeListeners} kişi dinliyor`;
+    }
+
+    // Sync latched 1..5 preset push-buttons
+    const curStId = isStationOn ? displaySource.stationId : 'off';
+    widget.querySelectorAll('.preset-push').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.rpreset === curStId);
+    });
+
+    // Sync mute button & volume slider
+    dom['btn-radio-mute'].textContent = (s.radioMuted || s.radio <= 0.01) ? '🔇' : '🔊';
+    dom['table-radio-vol'].value = String(s.radioMuted ? 0 : Math.round(s.radio * 100));
+    dom['chk-radio-table-sync'].checked = !!state.radioSyncEnabled;
+
+    if (!dom['table-radio-popover'].classList.contains('hidden')) {
+      renderTableRadioPopoverLists(curStId);
+    }
+  }
+
+  function renderTableRadioPopoverLists(curStId) {
+    // 1. Who is listening to what at the table
+    const listWrap = dom['table-radio-listeners-list'];
+    listWrap.innerHTML = '';
+    const players = (state.view && state.view.players) || [];
+    const myInfo = AudioFX.getCurrentListeningInfo();
+
+    for (const p of players) {
+      const row = document.createElement('div');
+      row.className = 'radio-listener-row';
+      const isMe = state.view && p.seatIndex === state.view.mySeatIndex;
+      const rInfo = isMe ? myInfo : p.radioInfo;
+      const active = rInfo && rInfo.active && rInfo.shortName;
+
+      const leftSpan = document.createElement('span');
+      leftSpan.innerHTML = `<strong>${escapeHtml(p.name)}${isMe ? ' (Sen)' : ''}</strong>`;
+      row.appendChild(leftSpan);
+
+      const rightWrap = document.createElement('div');
+      rightWrap.style.display = 'flex';
+      rightWrap.style.alignItems = 'center';
+      rightWrap.style.gap = '6px';
+
+      const stSpan = document.createElement('span');
+      stSpan.className = 'radio-listener-station' + (active ? '' : ' muted');
+      stSpan.textContent = active ? `📻 ${rInfo.shortName}` : '🔇 Kapalı';
+      rightWrap.appendChild(stSpan);
+
+      const isDifferentFromMine = active && (!myInfo.active || (rInfo.url && rInfo.url !== myInfo.url) || (rInfo.stationId !== myInfo.stationId));
+      if (!isMe && isDifferentFromMine) {
+        const joinBtn = document.createElement('button');
+        joinBtn.type = 'button';
+        joinBtn.className = 'radio-join-btn';
+        joinBtn.textContent = 'Katıl';
+        joinBtn.addEventListener('click', () => joinPlayerRadioStation(rInfo, p.name));
+        rightWrap.appendChild(joinBtn);
+      }
+
+      row.appendChild(rightWrap);
+      listWrap.appendChild(row);
+    }
+
+    // 2. Preset station pills inside popover
+    const pWrap = dom['table-radio-presets'];
+    pWrap.innerHTML = '';
+    for (const st of AudioFX.PRESET_RADIOS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'radio-preset-btn' + (curStId === st.id ? ' active' : '');
+      b.textContent = st.id === 'off' ? '⏹ Kapat' : `${st.shortName || st.name}`;
+      b.addEventListener('click', () => {
+        requestTableOrPersonalRadioTune({ stationId: st.id });
+      });
+      pWrap.appendChild(b);
+    }
+  }
+
+  function bindTableRadioEvents() {
+    dom['btn-radio-power'].addEventListener('click', () => {
+      const s = AudioFX.getAudioSettings();
+      const currentlyOn = state.radioSyncEnabled && state.view && state.tableRadio
+        ? state.tableRadio.stationId !== 'off'
+        : s.radioStation !== 'off';
+      if (currentlyOn) {
+        requestTableOrPersonalRadioTune({ stationId: 'off' });
+      } else {
+        const resumeId = (s.lastActiveStation && s.lastActiveStation !== 'off') ? s.lastActiveStation : 'trtturku';
+        if (resumeId === 'custom' && s.customRadioUrl) {
+          requestTableOrPersonalRadioTune({ stationId: 'custom', shortName: s.customRadioName || 'Canlı Radyo', url: s.customRadioUrl });
+        } else {
+          requestTableOrPersonalRadioTune({ stationId: resumeId });
+        }
+      }
+    });
+
+    dom['btn-radio-prev'].addEventListener('click', () => stepRadioStation(-1));
+    dom['btn-radio-next'].addEventListener('click', () => stepRadioStation(1));
+    dom['radio-dial-glass'].addEventListener('click', () => stepRadioStation(1));
+
+    dom['table-radio-widget'].querySelectorAll('.preset-push').forEach(btn => {
+      btn.addEventListener('click', () => {
+        requestTableOrPersonalRadioTune({ stationId: btn.dataset.rpreset });
+      });
+    });
+
+    dom['btn-radio-mute'].addEventListener('click', () => {
+      const s = AudioFX.getAudioSettings();
+      AudioFX.playRadioSwitchClick(false);
+      if (s.radioMuted || s.radio <= 0.01) {
+        const restoredVol = s.radio <= 0.01 ? 0.45 : s.radio;
+        AudioFX.updateAudioSettings({ radioMuted: false, radio: restoredVol });
+      } else {
+        AudioFX.updateAudioSettings({ radioMuted: true });
+      }
+      reportMyListeningRadio();
+    });
+
+    dom['table-radio-vol'].addEventListener('input', (e) => {
+      const val = Number(e.target.value) / 100;
+      AudioFX.updateAudioSettings({ radio: val, radioMuted: val <= 0.005 });
+      if (dom['slider-vol-radio']) dom['slider-vol-radio'].value = String(Math.round(val * 100));
+      reportMyListeningRadio();
+    });
+
+    dom['btn-radio-collapse'].addEventListener('click', () => {
+      state.radioCollapsed = !state.radioCollapsed;
+      dom['btn-radio-collapse'].textContent = state.radioCollapsed ? '▴' : '▾';
+      renderTabletopRadio();
+    });
+
+    const toggleRadioPopover = () => {
+      const opening = dom['table-radio-popover'].classList.contains('hidden');
+      closeSidePopoversExcept('table-radio-popover');
+      dom['table-radio-popover'].classList.toggle('hidden', !opening);
+      if (opening) renderTabletopRadio();
+    };
+
+    dom['btn-radio-drawer'].addEventListener('click', toggleRadioPopover);
+    dom['btn-radio-open-list'].addEventListener('click', toggleRadioPopover);
+    dom['btn-close-radio-popover'].addEventListener('click', () => dom['table-radio-popover'].classList.add('hidden'));
+
+    dom['chk-radio-table-sync'].addEventListener('change', (e) => {
+      state.radioSyncEnabled = !!e.target.checked;
+      if (state.radioSyncEnabled && state.tableRadio) {
+        applyIncomingTableRadio(state.tableRadio, false);
+      } else {
+        renderTabletopRadio();
+      }
+    });
+
+    const runTableRadioSearch = async () => {
+      const q = dom['table-radio-search-input'].value;
+      const box = dom['table-radio-search-results'];
+      box.classList.remove('hidden');
+      box.innerHTML = '<small style="color:#fde68a">İstasyonlar aranıyor...</small>';
+      const list = await AudioFX.searchLiveRadios(q);
+      box.innerHTML = '';
+      if (list.length === 0) {
+        box.innerHTML = '<small style="color:#fca5a5">Sonuç bulunamadı.</small>';
+        return;
+      }
+      for (const item of list) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'radio-preset-btn';
+        b.textContent = `▶️ ${item.name}`;
+        b.addEventListener('click', () => {
+          requestTableOrPersonalRadioTune({
+            stationId: 'custom',
+            shortName: item.name,
+            fullName: item.name,
+            url: item.url
+          });
+        });
+        box.appendChild(b);
+      }
+    };
+
+    dom['btn-table-radio-search'].addEventListener('click', runTableRadioSearch);
+    dom['table-radio-search-input'].addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runTableRadioSearch();
+      }
+    });
+
+    renderTabletopRadio();
   }
 
   // --- CHAT & SPEECH BUBBLES ---
@@ -3007,9 +3605,16 @@
   function appendChatMessage(seatIndex, sender, text, isSystemLine) {
     const box = dom['chat-messages'];
     const row = document.createElement('div');
-    row.className = 'chat-msg';
-    if (isSystemLine) row.innerHTML = `<span style="color:#fde68a">${escapeHtml(text)}</span>`;
-    else row.innerHTML = `<strong>${escapeHtml(sender)}:</strong> ${escapeHtml(text)}`;
+    const isMine = !isSystemLine && state.view && typeof seatIndex === 'number' && seatIndex === state.view.mySeatIndex;
+    row.className = 'chat-msg ' + (isSystemLine ? 'system-msg' : (isMine ? 'mine' : 'theirs'));
+
+    if (isSystemLine) {
+      row.innerHTML = `<span style="color:#fde68a">${escapeHtml(text)}</span>`;
+    } else {
+      const now = new Date();
+      const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      row.innerHTML = `<div class="chat-msg-head"><strong>${escapeHtml(sender)}</strong><span class="chat-time">${hhmm}</span></div><div>${escapeHtml(text)}</div>`;
+    }
     box.appendChild(row);
     while (box.children.length > 80) {
       box.removeChild(box.firstElementChild);
@@ -3716,7 +4321,7 @@
         btn.className = 'radio-preset-btn' + (s.radioStation === st.id ? ' active' : '');
         btn.textContent = st.name;
         btn.addEventListener('click', () => {
-          AudioFX.updateAudioSettings({ radioStation: st.id });
+          requestTableOrPersonalRadioTune({ stationId: st.id });
           renderPresetRadioButtons();
         });
         wrap.appendChild(btn);
@@ -3759,7 +4364,9 @@
       AudioFX.updateAudioSettings({ ambience: Number(e.target.value) / 100 });
     });
     dom['slider-vol-radio'].addEventListener('input', (e) => {
-      AudioFX.updateAudioSettings({ radio: Number(e.target.value) / 100 });
+      const val = Number(e.target.value) / 100;
+      AudioFX.updateAudioSettings({ radio: val, radioMuted: val <= 0.005 });
+      reportMyListeningRadio();
     });
 
     dom['btn-toggle-ambience'].addEventListener('click', () => {
@@ -3785,7 +4392,12 @@
         b.className = 'radio-preset-btn';
         b.textContent = `▶️ ${item.name}` + (item.country ? ` (${item.country})` : '');
         b.addEventListener('click', () => {
-          AudioFX.playCustomRadioStream(item.name, item.url);
+          requestTableOrPersonalRadioTune({
+            stationId: 'custom',
+            shortName: item.name,
+            fullName: item.name,
+            url: item.url
+          });
           renderPresetRadioButtons();
         });
         box.appendChild(b);

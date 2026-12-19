@@ -272,6 +272,119 @@
       <div class="table-layout">
         <!-- FELT TABLE AREA -->
         <div id="felt-table" class="felt-table players-4">
+          <!-- INTERACTIVE VINTAGE TABLETOP KAHVEHANE RADIO -->
+          <div id="table-radio-widget" class="table-radio-widget">
+            <!-- Telescopic Metallic Antenna SVG -->
+            <svg class="radio-antenna-svg" viewBox="0 0 180 22" preserveAspectRatio="none" aria-hidden="true">
+              <line x1="16" y1="20" x2="148" y2="3" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round" />
+              <line x1="16" y1="19" x2="148" y2="2" stroke="#ffffff" stroke-width="0.9" stroke-linecap="round" opacity="0.7" />
+              <circle cx="15" cy="19" r="3.5" fill="#94a3b8" stroke="#475569" stroke-width="1" />
+              <circle cx="150" cy="3" r="2.8" fill="#ef4444" />
+            </svg>
+
+            <div class="radio-chassis">
+              <div class="radio-top-face">
+                <!-- Left: Woven Speaker Grille SVG & Tactile Power Switch -->
+                <div class="radio-speaker-col">
+                  <div class="radio-speaker-box" title="Kahvehane Masa Radyosu">
+                    <svg class="radio-speaker-svg" viewBox="0 0 46 46">
+                      <defs>
+                        <pattern id="speakerMesh" width="5" height="5" patternUnits="userSpaceOnUse">
+                          <circle cx="2.5" cy="2.5" r="1.35" fill="#170f07" />
+                        </pattern>
+                      </defs>
+                      <circle cx="23" cy="23" r="21" fill="#3b2614" stroke="#c89b54" stroke-width="2" />
+                      <circle cx="23" cy="23" r="18" fill="url(#speakerMesh)" />
+                      <circle class="speaker-cone-ring" cx="23" cy="23" r="9" fill="none" stroke="rgba(245,185,66,0.28)" stroke-width="1.5" />
+                      <circle cx="23" cy="23" r="3.5" fill="#b4833e" opacity="0.65" />
+                    </svg>
+                    <span class="radio-floating-notes" aria-hidden="true">♪ ♫</span>
+                  </div>
+                  <button type="button" id="btn-radio-power" class="radio-power-btn" title="Radyoyu Aç / Kapat">
+                    <span id="radio-power-led" class="radio-power-led"></span>
+                    <span>⏻</span>
+                  </button>
+                </div>
+
+                <!-- Right: Backlit Warm Amber FM Dial Glass & Sliding Needle -->
+                <div class="radio-dial-col">
+                  <div class="radio-brand-bar">
+                    <span class="radio-brand-name">KIRAATHANE FM</span>
+                    <div class="radio-mini-btns">
+                      <button type="button" id="btn-radio-drawer" class="radio-mini-pill" title="İstasyon Seç, Ara ve Masada Kim Ne Dinliyor Gör">🎧 <span id="radio-listeners-count">0</span></button>
+                      <button type="button" id="btn-radio-collapse" class="radio-mini-icon" title="Radyoyu Küçült / Büyüt">▾</button>
+                    </div>
+                  </div>
+
+                  <div id="radio-dial-glass" class="radio-dial-glass" title="İstasyon değiştirmek için tıkla veya alt tuşları kullan">
+                    <div class="radio-freq-scale">
+                      <span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span>
+                    </div>
+                    <div class="radio-scale-ticks">
+                      <div id="radio-dial-needle" class="radio-dial-needle" style="left: 4%;"></div>
+                    </div>
+                    <div class="radio-lcd-line">
+                      <strong id="radio-station-title">KAPALI</strong>
+                      <span id="radio-freq-badge" class="radio-freq-badge">FM</span>
+                    </div>
+                    <small id="radio-tuned-by" class="radio-tuned-by">Açmak için ⏻ veya 1-5 tuşuna bas</small>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bottom Brass Push-Buttons: Prev, 1..5 Presets, Next & Volume -->
+              <div id="radio-controls-body" class="radio-controls-body">
+                <div class="radio-push-row">
+                  <button type="button" id="btn-radio-prev" class="radio-push-btn nav-push" title="Önceki Radyo İstasyonu">◄</button>
+                  <button type="button" class="radio-push-btn preset-push" data-rpreset="trtturku" title="1: TRT Türkü (91.2 FM)">1</button>
+                  <button type="button" class="radio-push-btn preset-push" data-rpreset="trtnagme" title="2: TRT Nağme (88.8 FM)">2</button>
+                  <button type="button" class="radio-push-btn preset-push" data-rpreset="kralfm" title="3: Kral FM (92.0 FM)">3</button>
+                  <button type="button" class="radio-push-btn preset-push" data-rpreset="slowturk" title="4: SlowTürk (95.3 FM)">4</button>
+                  <button type="button" class="radio-push-btn preset-push" data-rpreset="powerturk" title="5: PowerTürk (99.8 FM)">5</button>
+                  <button type="button" id="btn-radio-next" class="radio-push-btn nav-push" title="Sonraki Radyo İstasyonu">►</button>
+                </div>
+
+                <div class="radio-vol-row">
+                  <button type="button" id="btn-radio-mute" class="radio-mute-btn" title="Kendi Radyo Sesini Kıs / Aç">🔊</button>
+                  <input type="range" id="table-radio-vol" class="table-radio-vol" min="0" max="100" value="45" title="Radyo Ses Seviyesi" />
+                  <button type="button" id="btn-radio-open-list" class="radio-search-trigger" title="Tüm Radyolar, Arama & Masada Dinlenenler">🔍 İstasyon</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- FLOATING RADIO DRAWER: WHO IS LISTENING TO WHAT + ALL STATIONS + SEARCH -->
+            <div id="table-radio-popover" class="table-radio-popover hidden">
+              <div class="radio-pop-header">
+                <strong>📻 Masa Radyosu &amp; Dinleyenler</strong>
+                <button type="button" id="btn-close-radio-popover" class="icon-btn">✕</button>
+              </div>
+
+              <label class="radio-sync-toggle-row" title="Açıkken masadaki ortak radyoyu herkes aynı anda dinler ve görür">
+                <input type="checkbox" id="chk-radio-table-sync" checked />
+                <span>🔗 <strong>Ortak Masa Radyosu</strong> (Masayla aynı radyoyu dinle)</span>
+              </label>
+
+              <div class="radio-pop-section">
+                <span class="radio-pop-label">🎧 Masada Kim Hangi Radyoyu Dinliyor?</span>
+                <div id="table-radio-listeners-list" class="radio-listeners-list"></div>
+              </div>
+
+              <div class="radio-pop-section">
+                <span class="radio-pop-label">📡 Hazır İstasyonlar (Masada Çal)</span>
+                <div id="table-radio-presets" class="table-radio-presets"></div>
+              </div>
+
+              <div class="radio-pop-section">
+                <span class="radio-pop-label">🌍 Canlı Radyo Ara (1000+ İstasyon)</span>
+                <div class="radio-search-bar compact-rsearch">
+                  <input type="text" id="table-radio-search-input" placeholder="Örn: Süper FM, Metro, Arabesk..." />
+                  <button type="button" id="btn-table-radio-search" class="secondary-btn sm-btn">Ara</button>
+                </div>
+                <div id="table-radio-search-results" class="radio-search-results hidden"></div>
+              </div>
+            </div>
+          </div>
+
           <!-- Opponent Seats -->
           <div id="seat-top" class="table-seat seat-top hidden"></div>
           <div id="seat-left" class="table-seat seat-left hidden"></div>
@@ -353,6 +466,7 @@
                 </div>
                 <span id="my-title-label" class="player-title-tag">Yeni Müdavim</span>
                 <small id="my-score-label">20 Puan</small>
+                <span id="my-radio-pill" class="seat-radio-pill hidden">📻 -</span>
               </div>
               <span id="my-cifte-badge" class="cifte-tag hidden">ÇİFTE (x2)</span>
               <div id="my-treats-tray" class="seat-treats-tray"></div>
@@ -420,23 +534,32 @@
         <div id="treat-items-grid" class="treat-items-grid"></div>
       </aside>
 
-      <!-- SLIDE-OUT CHAT PANEL -->
+      <!-- SLIDE-OUT REDESIGNED CHAT & QUICK PHRASES PANEL -->
       <aside id="chat-panel" class="chat-panel hidden">
         <div class="chat-header">
-          <strong>Masa Sohbeti</strong>
-          <button id="btn-close-chat" class="icon-btn">✕</button>
+          <div class="chat-header-title">
+            <strong>💬 Masa Sohbeti</strong>
+            <small>Hızlı laf at veya mesaj yaz</small>
+          </div>
+          <div class="chat-header-actions">
+            <button type="button" id="btn-toggle-quick-deck" class="quick-deck-toggle active" title="Hızlı sohbet kalıplarını göster/gizle">⚡ Hızlı Laf</button>
+            <button type="button" id="btn-close-chat" class="icon-btn">✕</button>
+          </div>
         </div>
-        <div class="quick-phrases">
-          <button data-msg="İyi oyunlar! 👋">İyi oyunlar!</button>
-          <button data-msg="Hadi seri dönelim ⚡">Seri dön!</button>
-          <button data-msg="Okey bende 😉">Okey bende 😉</button>
-          <button data-msg="Ortak bende iş var 🤝">Ortak bende!</button>
-          <button data-msg="Eyvah taş gelmiyor 😅">Taş gelmiyor</button>
-          <button data-msg="Güzel eldi 👏">Güzel el 👏</button>
+
+        <div id="quick-chat-deck" class="quick-chat-deck">
+          <div id="quick-chat-tabs" class="quick-chat-tabs">
+            <button type="button" class="qchat-tab active" data-qcat="muhabbet">👋 Muhabbet</button>
+            <button type="button" class="qchat-tab" data-qcat="laf">🔥 Laf At</button>
+            <button type="button" class="qchat-tab" data-qcat="oyun">🎯 Oyun</button>
+            <button type="button" class="qchat-tab" data-qcat="tepki">😱 Tepki</button>
+          </div>
+          <div id="quick-phrases-grid" class="quick-phrases-grid"></div>
         </div>
+
         <div id="chat-messages" class="chat-messages"></div>
         <form id="chat-form" class="chat-form">
-          <input type="text" id="chat-input" maxlength="120" placeholder="Mesaj yaz..." autocomplete="off" />
+          <input type="text" id="chat-input" maxlength="120" placeholder="Masaya mesaj yaz..." autocomplete="off" />
           <button type="submit" class="primary-btn sm-btn">Gönder</button>
         </form>
       </aside>

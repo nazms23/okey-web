@@ -10,16 +10,16 @@
   const VOL_KEY = 'okey_volumes_v2';
 
   const PRESET_RADIOS = [
-    { id: 'off', name: 'Kapalı', url: '' },
-    { id: 'trtnagme', name: '🎶 TRT Nağme (Sanat)', url: 'https://rd-trtnagme.medya.trt.com.tr/master.m3u8' },
-    { id: 'trtturku', name: '🪕 TRT Türkü (Türkü)', url: 'https://rd-trtturku.medya.trt.com.tr/master_128.m3u8' },
-    { id: 'kralfm', name: '👑 Kral FM (Damar)', url: 'https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8' },
-    { id: 'slowturk', name: '💛 SlowTürk', url: 'https://stream.radyotvonline.net/hls/play/slowturk.m3u8' },
-    { id: 'powerturk', name: '🎤 PowerTürk', url: 'https://live.powerapp.com.tr/powerturk/abr/playlist.m3u8' },
-    { id: 'joyturk', name: '🎸 JoyTürk', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC?/' },
-    { id: 'fenomen', name: '🔥 Radyo Fenomen', url: 'https://live.radyofenomen.com/fenomen/128/icecast.audio' },
-    { id: 'trtfm', name: '📻 TRT FM', url: 'https://trt.radyotvonline.net/trtfm' },
-    { id: 'lofi', name: '☕ Lo-Fi Chill 7/24', url: 'https://0nlineradio.radioho.st/0r-lo-fi' }
+    { id: 'off', name: 'Kapalı', shortName: 'Kapalı', freq: 87.5, url: '' },
+    { id: 'trtturku', name: '🪕 TRT Türkü (Türkü)', shortName: 'TRT Türkü', freq: 91.2, url: 'https://rd-trtturku.medya.trt.com.tr/master_128.m3u8' },
+    { id: 'trtnagme', name: '🎶 TRT Nağme (Sanat)', shortName: 'TRT Nağme', freq: 88.8, url: 'https://rd-trtnagme.medya.trt.com.tr/master.m3u8' },
+    { id: 'kralfm', name: '👑 Kral FM (Damar)', shortName: 'Kral FM', freq: 92.0, url: 'https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8' },
+    { id: 'slowturk', name: '💛 SlowTürk', shortName: 'SlowTürk', freq: 95.3, url: 'https://stream.radyotvonline.net/hls/play/slowturk.m3u8' },
+    { id: 'powerturk', name: '🎤 PowerTürk', shortName: 'PowerTürk', freq: 99.8, url: 'https://live.powerapp.com.tr/powerturk/abr/playlist.m3u8' },
+    { id: 'joyturk', name: '🎸 JoyTürk', shortName: 'JoyTürk', freq: 89.0, url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC?/' },
+    { id: 'fenomen', name: '🔥 Radyo Fenomen', shortName: 'Fenomen', freq: 100.4, url: 'https://live.radyofenomen.com/fenomen/128/icecast.audio' },
+    { id: 'trtfm', name: '📻 TRT FM', shortName: 'TRT FM', freq: 93.5, url: 'https://trt.radyotvonline.net/trtfm' },
+    { id: 'lofi', name: '☕ Lo-Fi Chill 7/24', shortName: 'Lo-Fi Kahve', freq: 106.8, url: 'https://0nlineradio.radioho.st/0r-lo-fi' }
   ];
 
   const SFX_FILES = {
@@ -42,6 +42,8 @@
     sfx: 0.9,
     ambience: 0.35,
     radio: 0.45,
+    radioMuted: false,
+    lastActiveStation: 'trtturku',
     ambienceOn: false,
     radioStation: 'off',
     customRadioName: '',
@@ -327,6 +329,51 @@
     playSample('tile', { vol: 0.35, rate: 1.45, maxMs: 140 });
   }
 
+  /**
+   * Tactile mechanical vintage radio push-button click + subtle 75ms FM tuning static whisper.
+   */
+  function playRadioSwitchClick(withStatic) {
+    const c = getCtx();
+    if (!c || sfxVol(1) <= 0.005) return;
+    const now = c.currentTime;
+
+    // Crisp mechanical button latch click
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(210, now + 0.028);
+    g.gain.setValueAtTime(sfxVol(0.18), now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.03);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.032);
+
+    if (withStatic) {
+      const len = Math.floor(c.sampleRate * 0.085);
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI) * 0.35;
+      }
+      const noise = c.createBufferSource();
+      noise.buffer = buf;
+      const filt = c.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(1400, now + 0.015);
+      filt.frequency.linearRampToValueAtTime(2600, now + 0.09);
+      filt.Q.value = 1.8;
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(sfxVol(0.12), now + 0.015);
+      ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.095);
+      noise.connect(filt);
+      filt.connect(ng);
+      ng.connect(c.destination);
+      noise.start(now + 0.015);
+    }
+  }
+
   // --- 6 REAL RECORDED TABLE SOUND REACTIONS ---
   function playTableReaction(id) {
     if (!enabled || sfxVol(1) <= 0.005) return;
@@ -424,21 +471,49 @@
   function getActiveRadioTarget() {
     if (settings.radioStation === 'off') return null;
     if (settings.radioStation === 'custom' && settings.customRadioUrl) {
-      return { name: settings.customRadioName || 'Canlı Radyo', url: settings.customRadioUrl };
+      const cName = settings.customRadioName || 'Canlı Radyo';
+      return { id: 'custom', name: cName, shortName: cName.slice(0, 18), freq: 107.6, url: settings.customRadioUrl };
     }
     return PRESET_RADIOS.find(r => r.id === settings.radioStation) || null;
+  }
+
+  function getCurrentListeningInfo() {
+    const target = getActiveRadioTarget();
+    if (!enabled || settings.radioMuted || !target || !target.url || settings.radio <= 0.005) {
+      return {
+        active: false,
+        stationId: settings.radioStation || 'off',
+        shortName: '',
+        fullName: 'Kapalı',
+        freq: target ? target.freq : 87.5,
+        url: target ? target.url : '',
+        muted: !!settings.radioMuted
+      };
+    }
+    return {
+      active: true,
+      stationId: target.id,
+      shortName: target.shortName || target.name,
+      fullName: target.name,
+      freq: target.freq || 100.0,
+      url: target.url,
+      muted: false
+    };
   }
 
   let currentPlayingUrl = '';
 
   function syncRadio() {
     const target = getActiveRadioTarget();
-    const vol = Math.max(0, Math.min(1, settings.master * settings.radio));
+    if (target && target.id && target.id !== 'off') {
+      settings.lastActiveStation = target.id;
+    }
+    const vol = settings.radioMuted ? 0 : Math.max(0, Math.min(1, settings.master * settings.radio));
 
-    if (!enabled || !target || !target.url) {
+    if (!enabled || settings.radioMuted || !target || !target.url) {
       currentPlayingUrl = '';
       stopRadio();
-      notifyRadioStatus('Radyo kapalı.');
+      notifyRadioStatus(settings.radioMuted && target ? `🔇 Sessizde: ${target.shortName || target.name}` : 'Radyo kapalı.');
       return;
     }
 
@@ -581,9 +656,11 @@
     playBiteSound,
     playTimerTick,
     playWheelTick,
+    playRadioSwitchClick,
     playTableReaction,
     searchLiveRadios,
     playCustomRadioStream,
+    getCurrentListeningInfo,
     onRadioStatus,
     updateAudioSettings,
     getAudioSettings,
