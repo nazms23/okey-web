@@ -41,9 +41,9 @@
   ];
 
   const REACTIONS_META = {
-    knock: { icon: '👊', text: 'Masaya vurdu: TAK! TAK!' },
+    knock: { icon: '👊', text: 'Masaya vurdu: GÜM!' },
     rattle: { icon: '🎲', text: 'Taşları şakırdattı!' },
-    spoon: { icon: '🥄', text: 'Çay kaşığını şıngırdattı: Çaycı!' },
+    spoon: { icon: '🥄', text: 'Çayını karıştırdı: Çın çın!' },
     clap: { icon: '👏', text: 'Alkışladı: Helal olsun!' },
     laugh: { icon: '😂', text: 'Kahkaha attı!' },
     sigh: { icon: '😮', text: 'Eyvah çekti!' }
@@ -1962,26 +1962,44 @@
 
     const isMe = act.seatIndex === v.mySeatIndex;
 
-    // If I manually dragged a tile from deck/discard onto a rack slot, skip redundant flight!
-    if (isMe && (act.type === 'draw_deck' || act.type === 'draw_discard') && state.usedDirectDragDraw) {
-      state.usedDirectDragDraw = false;
+    if (isMe && (act.type === 'draw_deck' || act.type === 'draw_discard')) {
+      if (state.usedDirectDragDraw) {
+        state.usedDirectDragDraw = false;
+        return;
+      }
+      // Animate the ACTUAL face-up tile element directly inside its rack slot over 165ms!
+      // Zero overlay, zero blank ★ back, and 100% instant visibility of the drawn tile's number & color!
+      const destSlotEl = getRackSlotElement(state.lastPlacedSlotIndex);
+      const realTileEl = destSlotEl ? destSlotEl.querySelector('.okey-tile') : null;
+      const srcEl = act.type === 'draw_deck'
+        ? dom['deck-pile']
+        : getDiscardZoneElForSeat(v, act.fromSeat);
+
+      if (realTileEl && srcEl && typeof realTileEl.animate === 'function') {
+        const srcRect = srcEl.getBoundingClientRect();
+        const dstRect = destSlotEl.getBoundingClientRect();
+        const dx = (srcRect.left + srcRect.width / 2) - (dstRect.left + dstRect.width / 2);
+        const dy = (srcRect.top + srcRect.height / 2) - (dstRect.top + dstRect.height / 2);
+        realTileEl.style.zIndex = '40';
+        const anim = realTileEl.animate([
+          { transform: `translate(${dx}px, ${dy}px) scale(0.88)` },
+          { transform: 'translate(0px, 0px) scale(1)' }
+        ], {
+          duration: 165,
+          easing: 'cubic-bezier(0.18, 0.9, 0.3, 1)'
+        });
+        anim.onfinish = () => { realTileEl.style.zIndex = ''; };
+      }
       return;
     }
 
     let actorRect = null;
     if (isMe) {
-      if (act.type === 'draw_deck' || act.type === 'draw_discard') {
-        // Fly directly to the exact corner slot where the drawn tile landed — NEVER the center of the rack!
-        const destSlotEl = getRackSlotElement(state.lastPlacedSlotIndex) || getRackSlotElement(state.rackCols * 2 - 1);
-        actorRect = destSlotEl ? destSlotEl.getBoundingClientRect() : null;
-      } else {
-        // Discard from exact rack slot rect (or rightmost end of rack)
-        actorRect = state.lastDiscardedSlotRect;
-        state.lastDiscardedSlotRect = null;
-        if (!actorRect) {
-          const fallbackSlot = getRackSlotElement(state.rackCols * 2 - 1);
-          actorRect = fallbackSlot ? fallbackSlot.getBoundingClientRect() : dom['my-seat-info'].getBoundingClientRect();
-        }
+      actorRect = state.lastDiscardedSlotRect;
+      state.lastDiscardedSlotRect = null;
+      if (!actorRect) {
+        const fallbackSlot = getRackSlotElement(state.rackCols * 2 - 1);
+        actorRect = fallbackSlot ? fallbackSlot.getBoundingClientRect() : dom['my-seat-info'].getBoundingClientRect();
       }
     } else {
       const oppSeat = findSeatElement(act.seatIndex);

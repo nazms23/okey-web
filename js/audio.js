@@ -23,14 +23,15 @@
   ];
 
   const SFX_FILES = {
-    knock: 'assets/sfx/knock.ogg',
+    knock: 'assets/sfx/table_thud.wav',
     clap: 'assets/sfx/clap.ogg',
     laugh: 'assets/sfx/laugh.ogg',
     rattle: 'assets/sfx/rattle.ogg',
     eyvah: 'assets/sfx/eyvah.ogg',
     boing: 'assets/sfx/boing.ogg',
-    spoon: 'assets/sfx/spoon_bell.ogg',
-    tile: 'assets/sfx/tile_hit.ogg'
+    spoon: 'assets/sfx/tea_stir.wav',
+    tile: 'assets/sfx/tile_hit.ogg',
+    ambience: 'assets/sfx/coffee_shop.ogg'
   };
 
   let ctx = null;
@@ -215,7 +216,8 @@
   }
 
   function playTreatClink() {
-    playSample('spoon', { vol: 0.55, rate: 1.35, maxMs: 900 });
+    // Play the crisp rim-clink portion of tea_stir.wav
+    playSample('spoon', { vol: 0.72, offsetSec: 0.62, maxMs: 320 });
   }
 
   function playCoinDing() {
@@ -299,11 +301,10 @@
     if (!enabled || sfxVol(1) <= 0.005) return;
 
     if (id === 'knock') {
-      playSample('knock', { vol: 0.95, maxMs: 1800 });
+      playSample('knock', { vol: 1.0 });
       return;
     }
     if (id === 'rattle') {
-      // Multi-tile clatter cascade using real phenolic tile hits + wood rattle!
       playSample('rattle', { vol: 0.85, maxMs: 1200 });
       [0, 75, 145, 225, 310].forEach((ms, i) => {
         setTimeout(() => {
@@ -313,9 +314,7 @@
       return;
     }
     if (id === 'spoon') {
-      // Crisp double tea-bell / spoon call ("Çaycı!")
-      playSample('spoon', { vol: 0.75, rate: 1.25, maxMs: 1100 });
-      setTimeout(() => playSample('spoon', { vol: 0.65, rate: 1.38, maxMs: 1100 }), 170);
+      playSample('spoon', { vol: 0.92 });
       return;
     }
     if (id === 'clap') {
@@ -348,15 +347,23 @@
     if (typeof global.Audio === 'undefined') return;
 
     if (!ambienceAudio) {
-      ambienceAudio = new global.Audio('https://actions.google.com/sounds/v1/ambiences/coffee_shop.ogg');
+      ambienceAudio = new global.Audio(SFX_FILES.ambience);
       ambienceAudio.loop = true;
-      ambienceAudio.crossOrigin = 'anonymous';
+      ambienceAudio.preload = 'auto';
     }
     ambienceAudio.volume = vol;
     if (ambienceAudio.paused) {
       const p = ambienceAudio.play();
       if (p && p.catch) p.catch(() => {});
     }
+  }
+
+  // Resume saved ambience on first user interaction if browser blocked initial autoplay
+  if (typeof global.document !== 'undefined') {
+    const unlockOnce = () => {
+      if (settings.ambienceOn) syncAmbience();
+    };
+    global.document.addEventListener('pointerdown', unlockOnce, { once: true });
   }
 
   // --- REAL LIVE INTERNET RADIO PLAYER (MP3 / AAC / HLS .m3u8) ---

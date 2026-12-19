@@ -227,7 +227,8 @@
     el.className = 'flying-tile-fx anim-' + animStyle;
 
     if (faceDown || !tileHtml) {
-      el.innerHTML = `<div class="okey-tile flipped-okey" style="width:44px;height:62px"></div>`;
+      // Plain clean tile back (no star symbol!) for opponent secret draws
+      el.innerHTML = `<div class="okey-tile plain-tile-back" style="width:42px;height:60px"></div>`;
     } else {
       el.innerHTML = tileHtml;
       const inner = el.firstElementChild;
@@ -249,7 +250,7 @@
     const dx = endX - startX;
     const dy = endY - startY;
 
-    let duration = 360;
+    let duration = faceDown ? 210 : 300;
     let endTransform = `translate(${dx}px, ${dy}px) scale(1)`;
 
     if (animStyle === 'spin') {

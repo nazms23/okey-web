@@ -3140,3 +3140,12 @@ input[type="range"] {
   background: rgba(0, 0, 0, 0.25);
   border-radius: 8px;
 }
+
+
+/* Clean plain tile back for opponent secret deck draws (no ★ overlay!) */
+.okey-tile.plain-tile-back .tile-num,
+.okey-tile.plain-tile-back .tile-dimple,
+.okey-tile.plain-tile-back::after,
+.okey-tile.plain-tile-back::before {
+  display: none !important;
+}
