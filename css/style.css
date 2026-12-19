@@ -3627,6 +3627,53 @@ input[type="range"] {
   margin-top: 1px;
 }
 
+/* RDS NOW-PLAYING SONG MARQUEE ON RADIO GLASS */
+.radio-now-playing-box {
+  margin-top: 2px;
+  padding: 1.5px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  overflow: hidden;
+  white-space: nowrap;
+  position: relative;
+}
+
+.radio-now-playing-text {
+  display: inline-block;
+  font-size: 9.6px;
+  font-weight: 700;
+  color: #6ee7b7;
+  letter-spacing: 0.15px;
+  white-space: nowrap;
+}
+
+.radio-now-playing-text.marquee-scroll {
+  padding-left: 100%;
+  animation: radioRdsMarquee 11s linear infinite;
+}
+
+@keyframes radioRdsMarquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-100%); }
+}
+
+.radio-listener-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.radio-listener-song {
+  font-size: 9.6px;
+  color: #6ee7b7;
+  max-width: 165px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Tactile Mechanical Push-Buttons Strip */
 .radio-controls-body {
   margin-top: 6px;

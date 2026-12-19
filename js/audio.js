@@ -12,14 +12,19 @@
   const PRESET_RADIOS = [
     { id: 'off', name: 'Kapalı', shortName: 'Kapalı', freq: 87.5, url: '' },
     { id: 'trtturku', name: '🪕 TRT Türkü (Türkü)', shortName: 'TRT Türkü', freq: 91.2, url: 'https://rd-trtturku.medya.trt.com.tr/master_128.m3u8' },
+    { id: 'efkar', name: '🥃 Efkar FM (Damar / Arabesk)', shortName: 'Efkar FM', freq: 94.2, metaType: 'triton', metaKey: 'EFKARAAC', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/EFKAR_SC?/' },
+    { id: 'superfm', name: '🌟 Süper FM (Türkçe Pop)', shortName: 'Süper FM', freq: 90.8, metaType: 'triton', metaKey: 'SUPER_FMAAC', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_SC?/' },
+    { id: 'joyturk', name: '🎸 JoyTürk (Türkçe Slow)', shortName: 'JoyTürk', freq: 89.0, metaType: 'triton', metaKey: 'JOY_TURKAAC', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC?/' },
+    { id: 'fenomenturk', name: '🔥 Fenomen Türk (Hit)', shortName: 'Fenomen Türk', freq: 98.4, metaType: 'fenomen', metaKey: 'fenomenturk', url: 'https://live.radyofenomen.com/fenomenturk/128/icecast.audio' },
     { id: 'trtnagme', name: '🎶 TRT Nağme (Sanat)', shortName: 'TRT Nağme', freq: 88.8, url: 'https://rd-trtnagme.medya.trt.com.tr/master.m3u8' },
     { id: 'kralfm', name: '👑 Kral FM (Damar)', shortName: 'Kral FM', freq: 92.0, url: 'https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8' },
     { id: 'slowturk', name: '💛 SlowTürk', shortName: 'SlowTürk', freq: 95.3, url: 'https://stream.radyotvonline.net/hls/play/slowturk.m3u8' },
     { id: 'powerturk', name: '🎤 PowerTürk', shortName: 'PowerTürk', freq: 99.8, url: 'https://live.powerapp.com.tr/powerturk/abr/playlist.m3u8' },
-    { id: 'joyturk', name: '🎸 JoyTürk', shortName: 'JoyTürk', freq: 89.0, url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC?/' },
-    { id: 'fenomen', name: '🔥 Radyo Fenomen', shortName: 'Fenomen', freq: 100.4, url: 'https://live.radyofenomen.com/fenomen/128/icecast.audio' },
+    { id: 'fenomen', name: '⚡ Radyo Fenomen', shortName: 'Fenomen', freq: 100.4, metaType: 'fenomen', metaKey: 'radyofenomen', url: 'https://live.radyofenomen.com/fenomen/128/icecast.audio' },
+    { id: 'metrofm', name: '🎧 Metro FM (Yabancı Hit)', shortName: 'Metro FM', freq: 97.2, metaType: 'triton', metaKey: 'METRO_FMAAC', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/METRO_FM_SC?/' },
+    { id: 'virgin', name: '🚀 Virgin Radio TR', shortName: 'Virgin TR', freq: 106.2, metaType: 'triton', metaKey: 'VIRGIN_RADIOAAC', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_SC?/' },
     { id: 'trtfm', name: '📻 TRT FM', shortName: 'TRT FM', freq: 93.5, url: 'https://trt.radyotvonline.net/trtfm' },
-    { id: 'lofi', name: '☕ Lo-Fi Chill 7/24', shortName: 'Lo-Fi Kahve', freq: 106.8, url: 'https://0nlineradio.radioho.st/0r-lo-fi' }
+    { id: 'lofi', name: '☕ Lo-Fi Kahve 7/24', shortName: 'Lo-Fi Kahve', freq: 106.8, metaType: 'laut', metaKey: 'lofi', url: 'https://stream.laut.fm/lofi' }
   ];
 
   const SFX_FILES = {
@@ -54,6 +59,11 @@
   let radioAudio = null;
   let hlsInstance = null;
   let radioStatusCb = null;
+  let nowPlayingCb = null;
+  let currentNowPlaying = '';
+  let nowPlayingPollTimer = null;
+  let nowPlayingReqSeq = 0;
+  const unsupportedIcecastHosts = new Set();
 
   function loadSavedSettings() {
     try {
@@ -456,7 +466,180 @@
     }
   }
 
+  function stopNowPlayingPoll() {
+    nowPlayingReqSeq++;
+    if (nowPlayingPollTimer) {
+      clearInterval(nowPlayingPollTimer);
+      nowPlayingPollTimer = null;
+    }
+  }
+
+  function setNowPlayingTrack(trackStr) {
+    const clean = String(trackStr || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+    if (clean === currentNowPlaying) return;
+    currentNowPlaying = clean;
+    if (nowPlayingCb) nowPlayingCb(currentNowPlaying);
+    const target = getActiveRadioTarget();
+    if (target && currentNowPlaying) {
+      notifyRadioStatus(`🟢 ${target.shortName || target.name} — 🎵 ${currentNowPlaying}`);
+    }
+  }
+
+  function extractXmlCdataProp(xml, propName) {
+    const re = new RegExp('name="' + propName + '"[^>]*><!\\[CDATA\\[(.*?)\\]\\]>', 'i');
+    const m = xml.match(re);
+    return m ? m[1].trim() : '';
+  }
+
+  function inferMetadataConfig(target) {
+    if (!target || !target.url) return null;
+    if (target.metaType) return { type: target.metaType, key: target.metaKey };
+    const u = target.url;
+
+    // Auto-detect StreamTheWorld / Triton mount names
+    const stwMatch = u.match(/streamtheworld\.com\/(?:api\/livestream-redirect\/)?([A-Z0-9_]+)/i);
+    if (stwMatch) {
+      let mount = stwMatch[1].toUpperCase().replace(/_SC$/, 'AAC');
+      if (!mount.endsWith('AAC')) mount += 'AAC';
+      return { type: 'triton', key: mount };
+    }
+
+    // Auto-detect Radyo Fenomen family streams
+    const fenMatch = u.match(/radyofenomen\.com\/([a-z0-9_-]+)\//i);
+    if (fenMatch) {
+      const slug = fenMatch[1].toLowerCase();
+      return { type: 'fenomen', key: slug === 'fenomen' ? 'radyofenomen' : slug };
+    }
+
+    // Auto-detect Laut.fm streams
+    const lautMatch = u.match(/stream\.laut\.fm\/([a-z0-9_-]+)/i);
+    if (lautMatch) return { type: 'laut', key: lautMatch[1].toLowerCase() };
+
+    // Auto-detect SomaFM streams
+    const somaMatch = u.match(/somafm\.com\/([a-z0-9]+?)(?:-\d+)?-(?:mp3|aac)/i);
+    if (somaMatch) return { type: 'somafm', key: somaMatch[1].toLowerCase() };
+
+    if (!u.includes('.m3u8')) {
+      return { type: 'icecast', url: u };
+    }
+    return null;
+  }
+
+  async function fetchNowPlayingOnce(target, seq) {
+    if (typeof global.fetch !== 'function') return;
+    const cfg = inferMetadataConfig(target);
+    if (!cfg) return;
+
+    try {
+      let track = '';
+      if (cfg.type === 'triton') {
+        const res = await global.fetch(
+          `https://np.tritondigital.com/public/nowplaying?mountName=${encodeURIComponent(cfg.key)}&numberToFetch=1&eventType=track&rnd=${Date.now()}`
+        );
+        if (res.ok) {
+          const xml = await res.text();
+          const title = extractXmlCdataProp(xml, 'cue_title');
+          const artist = extractXmlCdataProp(xml, 'track_artist_name');
+          if (artist && title) track = `${artist} – ${title}`;
+          else if (title) track = title;
+        }
+      } else if (cfg.type === 'fenomen') {
+        const res = await global.fetch('https://api.radyofenomen.com/Channels/?appRef=FenomenWebV2');
+        if (res.ok) {
+          const data = await res.json();
+          const list = (data && Array.isArray(data.response)) ? data.response : [];
+          const ch = list.find(c => String(c.channel_seo_name || '').toLowerCase() === cfg.key);
+          const now = ch && Array.isArray(ch.timeline) && ch.timeline[0];
+          if (now) {
+            const art = String(now.artistTitle || '').trim();
+            const sng = String(now.songTitle || '').trim();
+            if (art && sng) track = `${art} – ${sng}`;
+            else track = art || sng;
+          }
+        }
+      } else if (cfg.type === 'laut') {
+        const res = await global.fetch(`https://api.laut.fm/station/${encodeURIComponent(cfg.key)}/current_song`);
+        if (res.ok) {
+          const data = await res.json();
+          const art = data && data.artist && data.artist.name ? String(data.artist.name).trim() : '';
+          const sng = data && data.title ? String(data.title).trim() : '';
+          if (art && sng) track = `${art} – ${sng}`;
+          else track = sng || art;
+        }
+      } else if (cfg.type === 'somafm') {
+        const res = await global.fetch(`https://somafm.com/songs/${encodeURIComponent(cfg.key)}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          const top = data && Array.isArray(data.songs) && data.songs[0];
+          if (top) {
+            track = top.artist && top.title ? `${top.artist} – ${top.title}` : (top.title || '');
+          }
+        }
+      } else if (cfg.type === 'icecast' && cfg.url) {
+        const parsed = new URL(cfg.url);
+        if (unsupportedIcecastHosts.has(parsed.host)) return;
+        const statusUrl = `${parsed.origin}/status-json.xsl`;
+        const res = await global.fetch(statusUrl);
+        if (!res.ok) {
+          unsupportedIcecastHosts.add(parsed.host);
+          return;
+        }
+        const data = await res.json();
+        const srcRaw = data && data.icestats && data.icestats.source;
+        const sources = Array.isArray(srcRaw) ? srcRaw : (srcRaw ? [srcRaw] : []);
+        const match = sources.find(s => s && s.listenurl && s.listenurl.includes(parsed.pathname)) || sources[0];
+        if (match && match.title) {
+          track = String(match.artist ? `${match.artist} – ${match.title}` : match.title).trim();
+        }
+      }
+
+      if (seq === nowPlayingReqSeq && track) {
+        setNowPlayingTrack(track);
+      }
+    } catch (_) {
+      if (cfg.type === 'icecast' && cfg.url) {
+        try { unsupportedIcecastHosts.add(new URL(cfg.url).host); } catch (_) {}
+      }
+    }
+  }
+
+  function startNowPlayingPoll(target) {
+    stopNowPlayingPoll();
+    setNowPlayingTrack('');
+    if (!target || !target.url) return;
+    const seq = ++nowPlayingReqSeq;
+    fetchNowPlayingOnce(target, seq);
+    nowPlayingPollTimer = setInterval(() => {
+      fetchNowPlayingOnce(target, seq);
+    }, 18000);
+  }
+
+  function parseHlsId3Samples(samples) {
+    if (!Array.isArray(samples)) return;
+    let title = '';
+    let artist = '';
+    for (const sample of samples) {
+      if (!sample || !sample.data) continue;
+      try {
+        const raw = new TextDecoder('utf-8', { fatal: false }).decode(sample.data);
+        const titMatch = raw.match(/TIT2[\x00-\x1f]*([^\x00]{2,70})/);
+        const tpeMatch = raw.match(/TPE1[\x00-\x1f]*([^\x00]{2,60})/);
+        const stMatch = raw.match(/StreamTitle='([^']{2,90})'/i);
+        if (stMatch && stMatch[1]) {
+          setNowPlayingTrack(stMatch[1]);
+          return;
+        }
+        if (titMatch && titMatch[1]) title = titMatch[1].replace(/[^\p{L}\p{N}\s\-&'.,()!?]/gu, '').trim();
+        if (tpeMatch && tpeMatch[1]) artist = tpeMatch[1].replace(/[^\p{L}\p{N}\s\-&'.,()!?]/gu, '').trim();
+      } catch (_) {}
+    }
+    if (artist && title) setNowPlayingTrack(`${artist} – ${title}`);
+    else if (title && title.length >= 3) setNowPlayingTrack(title);
+  }
+
   function stopRadio() {
+    stopNowPlayingPoll();
+    setNowPlayingTrack('');
     destroyHls();
     if (radioAudio) {
       try {
@@ -487,6 +670,7 @@
         fullName: 'Kapalı',
         freq: target ? target.freq : 87.5,
         url: target ? target.url : '',
+        nowPlaying: '',
         muted: !!settings.radioMuted
       };
     }
@@ -497,6 +681,7 @@
       fullName: target.name,
       freq: target.freq || 100.0,
       url: target.url,
+      nowPlaying: currentNowPlaying,
       muted: false
     };
   }
@@ -531,6 +716,7 @@
     stopRadio();
     currentPlayingUrl = target.url;
     notifyRadioStatus(`📻 Bağlanıyor: ${target.name}...`);
+    startNowPlayingPoll(target);
 
     const audio = new global.Audio();
     audio.volume = vol;
@@ -538,7 +724,11 @@
     radioAudio = audio;
 
     audio.addEventListener('playing', () => {
-      notifyRadioStatus(`🟢 Canlı Yayında: ${target.name}`);
+      if (currentNowPlaying) {
+        notifyRadioStatus(`🟢 ${target.shortName || target.name} — 🎵 ${currentNowPlaying}`);
+      } else {
+        notifyRadioStatus(`🟢 Canlı Yayında: ${target.name}`);
+      }
     });
 
     audio.addEventListener('error', () => {
@@ -556,6 +746,11 @@
           notifyRadioStatus(`▶️ Çalmak için sayfaya veya istasyona tekrar tıklayın: ${target.name}`);
         });
       });
+      if (global.Hls.Events.FRAG_PARSING_METADATA) {
+        hls.on(global.Hls.Events.FRAG_PARSING_METADATA, (_, data) => {
+          if (data && data.samples) parseHlsId3Samples(data.samples);
+        });
+      }
       hls.on(global.Hls.Events.ERROR, (_, data) => {
         if (data && data.fatal) {
           notifyRadioStatus(`⚠️ ${target.name} HLS bağlantısı kesildi.`, true);
@@ -615,6 +810,10 @@
     radioStatusCb = fn;
   }
 
+  function onNowPlaying(fn) {
+    nowPlayingCb = fn;
+  }
+
   function updateAudioSettings(partial) {
     Object.assign(settings, partial || {});
     saveSettings();
@@ -662,6 +861,7 @@
     playCustomRadioStream,
     getCurrentListeningInfo,
     onRadioStatus,
+    onNowPlaying,
     updateAudioSettings,
     getAudioSettings,
     syncAmbience,

@@ -275,6 +275,7 @@
       'felt-table',
       'table-radio-widget', 'btn-radio-power', 'radio-power-led', 'btn-radio-drawer', 'radio-listeners-count',
       'btn-radio-collapse', 'radio-dial-glass', 'radio-dial-needle', 'radio-station-title', 'radio-freq-badge',
+      'radio-now-playing-box', 'radio-now-playing-text',
       'radio-tuned-by', 'radio-controls-body', 'btn-radio-prev', 'btn-radio-next', 'btn-radio-mute',
       'table-radio-vol', 'btn-radio-open-list', 'table-radio-popover', 'btn-close-radio-popover',
       'chk-radio-table-sync', 'table-radio-listeners-list', 'table-radio-presets',
@@ -2364,7 +2365,9 @@
     dom['my-score-label'].textContent = is101 ? `${me.score} Ceza` : `${me.score} Puan`;
     if (dom['my-radio-pill']) {
       const myRad = me.radioInfo && me.radioInfo.active && me.radioInfo.shortName ? me.radioInfo.shortName : '';
-      dom['my-radio-pill'].textContent = myRad ? `📻 ${myRad}` : '';
+      const mySong = me.radioInfo && me.radioInfo.nowPlaying ? me.radioInfo.nowPlaying : '';
+      dom['my-radio-pill'].textContent = myRad ? (mySong ? `📻 ${myRad} · 🎵 ${mySong}` : `📻 ${myRad}`) : '';
+      dom['my-radio-pill'].title = mySong ? `${myRad} — Şu an çalan: ${mySong}` : myRad;
       dom['my-radio-pill'].classList.toggle('hidden', !myRad);
     }
     dom['my-seat-info'].classList.toggle('active-turn', isMyTurn);
@@ -2551,8 +2554,12 @@
     const oppRadio = player.radioInfo && player.radioInfo.active && player.radioInfo.shortName
       ? player.radioInfo
       : null;
+    const oppSongTip = oppRadio && oppRadio.nowPlaying ? ` (🎵 ${oppRadio.nowPlaying})` : '';
+    const oppPillText = oppRadio
+      ? (oppRadio.nowPlaying ? `📻 ${oppRadio.shortName} · ${oppRadio.nowPlaying}` : `📻 ${oppRadio.shortName}`)
+      : '';
     const radioPillHtml = oppRadio
-      ? `<span class="seat-radio-pill clickable-radio" title="${escapeHtml(player.name)} şu an ${escapeHtml(oppRadio.shortName)} dinliyor — Aynı radyoyu açmak için tıkla!">📻 ${escapeHtml(oppRadio.shortName)}</span>`
+      ? `<span class="seat-radio-pill clickable-radio" title="${escapeHtml(player.name)} şu an ${escapeHtml(oppRadio.shortName)} dinliyor${escapeHtml(oppSongTip)} — Aynı radyoyu açmak için tıkla!">${escapeHtml(oppPillText)}</span>`
       : '';
 
     el.innerHTML = `
@@ -3105,13 +3112,14 @@
   // --- TABLETOP VINTAGE KAHVEHANE RADIO & SHARED MULTIPLAYER LISTENING ---
   function sanitizeIncomingRadioInfo(info) {
     if (!info || typeof info !== 'object' || !info.active) {
-      return { active: false, stationId: 'off', shortName: '', url: '' };
+      return { active: false, stationId: 'off', shortName: '', nowPlaying: '', url: '' };
     }
     return {
       active: true,
       stationId: String(info.stationId || 'custom').slice(0, 24),
       shortName: String(info.shortName || 'Canlı Radyo').slice(0, 22),
       freq: Number.isFinite(info.freq) ? info.freq : 100.0,
+      nowPlaying: String(info.nowPlaying || '').slice(0, 90),
       url: String(info.url || '').startsWith('https://') ? String(info.url).slice(0, 320) : ''
     };
   }
@@ -3119,9 +3127,13 @@
   function syncBotsWithTableRadio() {
     if (state.mode === 'guest') return;
     const tr = state.tableRadio;
+    const myListening = AudioFX.getCurrentListeningInfo();
+    const sharedSong = (myListening.active && myListening.stationId === tr.stationId && myListening.nowPlaying)
+      ? myListening.nowPlaying
+      : '';
     const botRadio = (tr && tr.stationId !== 'off' && tr.url)
-      ? { active: true, stationId: tr.stationId, shortName: tr.shortName, freq: tr.freq, url: tr.url }
-      : { active: false, stationId: 'off', shortName: '', url: '' };
+      ? { active: true, stationId: tr.stationId, shortName: tr.shortName, freq: tr.freq, nowPlaying: sharedSong, url: tr.url }
+      : { active: false, stationId: 'off', shortName: '', nowPlaying: '', url: '' };
     for (const s of state.seats) {
       if (s.type === 'bot') {
         s.radioInfo = botRadio;
@@ -3170,6 +3182,7 @@
       if (state.seats && state.seats[state.mySeatIndex]) {
         state.seats[state.mySeatIndex].radioInfo = myInfo;
       }
+      syncBotsWithTableRadio();
       if (state.authRound) syncAllViews();
       else if (state.mode === 'host') broadcastLobbyState();
     }
@@ -3337,13 +3350,40 @@
       dom['radio-freq-badge'].textContent = `${freq.toFixed(1)}`;
     }
 
-    // Count how many players at the table are actively listening to a radio
+    // Count how many players at the table are actively listening to a radio & resolve live track
     const players = (state.view && state.view.players) || [];
     let activeListeners = 0;
+    let peerSharedTrack = '';
+    const curStId = isStationOn ? displaySource.stationId : 'off';
+
     for (const p of players) {
-      if (p.radioInfo && p.radioInfo.active) activeListeners++;
+      if (p.radioInfo && p.radioInfo.active) {
+        activeListeners++;
+        if (!peerSharedTrack && p.radioInfo.stationId === curStId && p.radioInfo.nowPlaying) {
+          peerSharedTrack = p.radioInfo.nowPlaying;
+        }
+      }
     }
     dom['radio-listeners-count'].textContent = String(activeListeners);
+
+    // Update RDS Now-Playing Song Marquee on the radio dial glass!
+    const liveTrack = (myListening.active && myListening.stationId === curStId && myListening.nowPlaying)
+      ? myListening.nowPlaying
+      : peerSharedTrack;
+
+    if (!isStationOn) {
+      dom['radio-now-playing-box'].classList.add('hidden');
+      dom['radio-now-playing-text'].textContent = '';
+      dom['radio-now-playing-text'].classList.remove('marquee-scroll');
+    } else {
+      dom['radio-now-playing-box'].classList.remove('hidden');
+      const rdsText = liveTrack ? `🎵 ${liveTrack}` : '📡 Canlı Radyo Yayını';
+      if (dom['radio-now-playing-text'].textContent !== rdsText) {
+        dom['radio-now-playing-text'].textContent = rdsText;
+        dom['radio-now-playing-text'].classList.toggle('marquee-scroll', rdsText.length > 21);
+      }
+      dom['radio-now-playing-box'].title = liveTrack ? `Şu an çalan: ${liveTrack}` : 'Canlı yayın devam ediyor';
+    }
 
     if (!isStationOn) {
       dom['radio-tuned-by'].textContent = 'Açmak için ⏻ veya 1-5 tuşuna bas';
@@ -3356,7 +3396,6 @@
     }
 
     // Sync latched 1..5 preset push-buttons
-    const curStId = isStationOn ? displaySource.stationId : 'off';
     widget.querySelectorAll('.preset-push').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.rpreset === curStId);
     });
@@ -3394,10 +3433,22 @@
       rightWrap.style.alignItems = 'center';
       rightWrap.style.gap = '6px';
 
+      const metaCol = document.createElement('div');
+      metaCol.className = 'radio-listener-meta';
+
       const stSpan = document.createElement('span');
       stSpan.className = 'radio-listener-station' + (active ? '' : ' muted');
       stSpan.textContent = active ? `📻 ${rInfo.shortName}` : '🔇 Kapalı';
-      rightWrap.appendChild(stSpan);
+      metaCol.appendChild(stSpan);
+
+      if (active && rInfo.nowPlaying) {
+        const songSub = document.createElement('span');
+        songSub.className = 'radio-listener-song';
+        songSub.textContent = `🎵 ${rInfo.nowPlaying}`;
+        songSub.title = rInfo.nowPlaying;
+        metaCol.appendChild(songSub);
+      }
+      rightWrap.appendChild(metaCol);
 
       const isDifferentFromMine = active && (!myInfo.active || (rInfo.url && rInfo.url !== myInfo.url) || (rInfo.stationId !== myInfo.stationId));
       if (!isMe && isDifferentFromMine) {
@@ -3420,7 +3471,11 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'radio-preset-btn' + (curStId === st.id ? ' active' : '');
-      b.textContent = st.id === 'off' ? '⏹ Kapat' : `${st.shortName || st.name}`;
+      const hasSongMeta = !!st.metaType;
+      b.textContent = st.id === 'off'
+        ? '⏹ Kapat'
+        : `${st.shortName || st.name}${hasSongMeta ? ' 🎵' : ''}`;
+      b.title = hasSongMeta ? `${st.name} (Anlık çalan şarkıyı gösterir)` : st.name;
       b.addEventListener('click', () => {
         requestTableOrPersonalRadioTune({ stationId: st.id });
       });
@@ -3429,6 +3484,10 @@
   }
 
   function bindTableRadioEvents() {
+    AudioFX.onNowPlaying(() => {
+      reportMyListeningRadio();
+    });
+
     dom['btn-radio-power'].addEventListener('click', () => {
       const s = AudioFX.getAudioSettings();
       const currentlyOn = state.radioSyncEnabled && state.view && state.tableRadio
