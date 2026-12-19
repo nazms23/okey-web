@@ -124,7 +124,7 @@
       });
     }
 
-    joinRoom(rawCode, nickname, avatarId) {
+    joinRoom(rawCode, nickname, avatarId, extraMeta) {
       return new Promise((resolve, reject) => {
         if (typeof global.Peer === 'undefined') {
           reject(new Error('PeerJS kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.'));
@@ -157,7 +157,14 @@
           conn.on('open', () => {
             this.role = 'guest';
             this.roomCode = code;
-            conn.send({ type: 'JOIN_REQUEST', nickname: nickname, avatarId: avatarId || 'letter' });
+            const meta = extraMeta || {};
+            conn.send({
+              type: 'JOIN_REQUEST',
+              nickname: nickname,
+              avatarId: avatarId || 'letter',
+              throwAnimId: meta.throwAnimId || 'standard',
+              title: meta.title || ''
+            });
           });
 
           conn.on('data', (data) => {

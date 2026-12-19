@@ -590,13 +590,29 @@
   }
 
   /**
+   * Checks if `tile` is an "işlek taş" (can directly extend an open table meld, or is a Real Okey).
+   */
+  function isTileIslekOnTable(tile, tableMelds, okey) {
+    if (!tile) return false;
+    if (E.isRealOkey(tile, okey)) return true;
+    if (!tableMelds || tableMelds.length === 0) return false;
+    for (const m of tableMelds) {
+      const res = tryProcessTileOnTableMeld(tile, m, okey);
+      if (res.canApply && !res.reclaimedOkey) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Deals a new 101 Okey round for 2, 3, or 4 players:
    * Starting player gets 22 tiles, all other players get 21 tiles.
    */
-  function dealNew101Round(players, dealerIndex, roundNumber, totalRounds) {
+  function dealNew101Round(players, dealerIndex, roundNumber, totalRounds, opts) {
+    const options = opts || {};
     const numPlayers = players.length;
     const rawDeck = E.createFullDeck();
-    // Shuffle
     for (let i = rawDeck.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = rawDeck[i];
@@ -622,15 +638,21 @@
       gameType: '101',
       roundNumber: roundNumber || 1,
       totalRounds: totalRounds || 3,
+      katlamali101: !!options.katlamali101,
+      islekCeza101: !!options.islekCeza101,
+      isPaired: !!(options.isPaired && numPlayers === 4),
+      minSeriesOpen: 101,
+      minPairsOpen: 5,
+      extraPenalties: new Array(numPlayers).fill(0),
       dealerIndex: dealerIndex,
       turnIndex: starterIndex,
-      phase: 'discard', // starter has 22 tiles -> can open melds & must discard 1 tile
+      phase: 'discard',
       firstTurnFlags: new Array(numPlayers).fill(true),
       gostergeClaimedBy: null,
       declaredCifte: new Array(numPlayers).fill(false),
-      openedModes: new Array(numPlayers).fill(null), // null | 'series' | 'pairs'
+      openedModes: new Array(numPlayers).fill(null),
       openedPoints: new Array(numPlayers).fill(0),
-      tableMelds: [], // { id, ownerSeat, kind: 'run'|'set'|'pair', tiles: Tile[], points: number }
+      tableMelds: [],
       nextMeldId: 1,
       gosterge: gosterge,
       okey: okey,
@@ -706,15 +728,16 @@
     const okey = roundState.okey;
     const mode = roundState.openedModes[seatIndex];
     const withTile = hand.concat([topDiscard]);
+    const reqPts = roundState.minSeriesOpen || 101;
+    const reqPairs = roundState.minPairsOpen || 5;
 
     if (!mode) {
-      // Authentic 101 rule: before opening, only take discard if it lets us OPEN right now!
       const after = findBest101SeriesMelds(withTile, okey, true);
-      if (after.totalPoints >= 101 && after.melds.some(m => m.tiles.some(t => t.id === topDiscard.id))) {
+      if (after.totalPoints >= reqPts && after.melds.some(m => m.tiles.some(t => t.id === topDiscard.id))) {
         return 'discard';
       }
       const pairsAfter = findBest101Pairs(withTile, okey, true);
-      if (pairsAfter.pairs.length >= 5 && pairsAfter.pairs.some(p => p[0].id === topDiscard.id || p[1].id === topDiscard.id)) {
+      if (pairsAfter.pairs.length >= reqPairs && pairsAfter.pairs.some(p => p[0].id === topDiscard.id || p[1].id === topDiscard.id)) {
         return 'discard';
       }
       return 'deck';
@@ -767,6 +790,10 @@
     }
 
     let candidates = hand.filter(t => !protectedIds.has(t.id) && !E.isRealOkey(t, okey));
+    if (roundState.islekCeza101 && roundState.tableMelds && roundState.tableMelds.length > 0) {
+      const safeNonIslek = candidates.filter(t => !isTileIslekOnTable(t, roundState.tableMelds, okey));
+      if (safeNonIslek.length > 0) candidates = safeNonIslek;
+    }
     if (candidates.length === 0) {
       candidates = hand.filter(t => !E.isRealOkey(t, okey));
     }
@@ -821,6 +848,7 @@
     findBest101Pairs,
     extractExplicitRack101Groups,
     tryProcessTileOnTableMeld,
+    isTileIslekOnTable,
     autoArrange101Runs,
     autoArrange101Pairs,
     dealNew101Round,
