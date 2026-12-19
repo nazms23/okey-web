@@ -239,8 +239,37 @@
       }
     }
 
-    // Sort candidates by points descending
-    candidates.sort((a, b) => b.points - a.points);
+    // Precompute bitmasks, deduplicate identical (mask, wildsNeeded) candidates keeping max points, and sort descending
+    const dedupMap = new Map();
+    for (const c of candidates) {
+      let mask = 0;
+      for (let k = 0; k < c.idxs.length; k++) mask |= (1 << c.idxs[k]);
+      const key = mask + '_' + c.wildsNeeded;
+      const prev = dedupMap.get(key);
+      if (!prev || c.points > prev.points) {
+        dedupMap.set(key, {
+          idxs: c.idxs,
+          mask: mask,
+          wildsNeeded: c.wildsNeeded,
+          len: c.idxs.length + c.wildsNeeded,
+          points: c.points
+        });
+      }
+    }
+
+    const uniqueCands = Array.from(dedupMap.values());
+    uniqueCands.sort((a, b) => b.points - a.points);
+
+    const suffixMasks = new Int32Array(uniqueCands.length + 1);
+    for (let i = uniqueCands.length - 1; i >= 0; i--) {
+      suffixMasks[i] = suffixMasks[i + 1] | uniqueCands[i].mask;
+    }
+
+    function popcount32(x) {
+      x = x - ((x >>> 1) & 0x55555555);
+      x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+      return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+    }
 
     let bestPoints = 0;
     let bestSelection = [];
@@ -250,38 +279,29 @@
         bestPoints = currentPoints;
         bestSelection = picked.slice();
       }
-      if (cIdx >= candidates.length) return;
+      if (cIdx >= uniqueCands.length) return;
 
-      // Optimistic upper-bound pruning
-      const remTiles = maxUsable - tilesUsedCount;
-      if (remTiles < 3) return;
-      if (currentPoints + remTiles * 13 <= bestPoints) return;
+      // Tight O(1) bitmask + remaining tile budget upper-bound pruning
+      const remBudget = maxUsable - tilesUsedCount;
+      if (remBudget < 3) return;
+      const availTiles = popcount32(suffixMasks[cIdx] & ~usedMask) + (wilds.length - wildsUsed);
+      const maxAddTiles = remBudget < availTiles ? remBudget : availTiles;
+      if (maxAddTiles < 3 || currentPoints + maxAddTiles * 13 <= bestPoints) return;
 
-      for (let i = cIdx; i < candidates.length; i++) {
-        const cand = candidates[i];
-        const candLen = cand.idxs.length + cand.wildsNeeded;
-        if (tilesUsedCount + candLen > maxUsable) continue;
+      for (let i = cIdx; i < uniqueCands.length; i++) {
+        const cand = uniqueCands[i];
+        if ((usedMask & cand.mask) !== 0) continue;
+        if (tilesUsedCount + cand.len > maxUsable) continue;
         if (wildsUsed + cand.wildsNeeded > wilds.length) continue;
-
-        let mask = 0;
-        let conflict = false;
-        for (const idx of cand.idxs) {
-          if (usedMask & (1 << idx)) {
-            conflict = true;
-            break;
-          }
-          mask |= (1 << idx);
-        }
-        if (conflict) continue;
 
         picked.push(cand);
         search(
           i + 1,
-          usedMask | mask,
+          usedMask | cand.mask,
           wildsUsed + cand.wildsNeeded,
           picked,
           currentPoints + cand.points,
-          tilesUsedCount + candLen
+          tilesUsedCount + cand.len
         );
         picked.pop();
       }
@@ -570,13 +590,7 @@
   function dealNew101Round(players, dealerIndex, roundNumber, totalRounds, opts) {
     const options = opts || {};
     const numPlayers = players.length;
-    const rawDeck = E.createFullDeck();
-    for (let i = rawDeck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = rawDeck[i];
-      rawDeck[i] = rawDeck[j];
-      rawDeck[j] = tmp;
-    }
+    const rawDeck = E.shuffle(E.createFullDeck());
 
     const gIdx = rawDeck.findIndex(t => !t.isFalseJoker);
     const gosterge = rawDeck.splice(gIdx, 1)[0];

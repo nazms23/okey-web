@@ -199,7 +199,7 @@
       coins: Number(localStorage.getItem('okey_coins') || 500),
       owned: JSON.parse(localStorage.getItem('okey_owned_items') || '[]'),
       equipped: JSON.parse(localStorage.getItem('okey_equipped') || '{}'),
-      volumes: JSON.parse(localStorage.getItem('okey_volumes') || '{}'),
+      volumes: JSON.parse(localStorage.getItem('okey_volumes_v2') || localStorage.getItem('okey_volumes') || '{}'),
       profile: loadProfile()
     };
     const jsonStr = JSON.stringify(payload, null, 2);
@@ -228,7 +228,9 @@
     localStorage.setItem('okey_coins', String(Math.max(0, Math.floor(obj.coins))));
     localStorage.setItem('okey_owned_items', JSON.stringify(Array.isArray(obj.owned) ? obj.owned : []));
     localStorage.setItem('okey_equipped', JSON.stringify(obj.equipped || {}));
-    if (obj.volumes) localStorage.setItem('okey_volumes', JSON.stringify(obj.volumes));
+    if (obj.volumes && typeof obj.volumes === 'object') {
+      localStorage.setItem('okey_volumes_v2', JSON.stringify(obj.volumes));
+    }
     saveProfile(obj.profile);
     return obj;
   }

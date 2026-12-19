@@ -92,6 +92,7 @@
           });
 
           conn.on('data', (data) => {
+            if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
             this.emit('host_received', { peerId: conn.peer, data });
           });
 
@@ -168,11 +169,12 @@
           });
 
           conn.on('data', (data) => {
-            if (!settled && data && data.type === 'JOIN_ACCEPTED') {
+            if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
+            if (!settled && data.type === 'JOIN_ACCEPTED') {
               settled = true;
               clearTimeout(timeout);
               resolve(data);
-            } else if (!settled && data && data.type === 'JOIN_REJECTED') {
+            } else if (!settled && data.type === 'JOIN_REJECTED') {
               settled = true;
               clearTimeout(timeout);
               this.destroy();

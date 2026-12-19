@@ -749,11 +749,17 @@
     return group.slice();
   }
 
+  function popcount32(x) {
+    x = x - ((x >>> 1) & 0x55555555);
+    x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+    return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+  }
+
   function extractMaxConcreteMelds(normalTiles, okey) {
-    // Generate all valid concrete-only runs (length 3..6) and sets (length 3..4), then pick max tile cover
+    // Generate all valid concrete-only runs (length 3..8) and sets (length 3..4), then pick max tile cover
     const eff = normalTiles.map(t => toEffectiveTile(t, okey));
     const n = eff.length;
-    const candidates = [];
+    const rawCandidates = [];
 
     // Candidate Sets (by number)
     for (let num = 1; num <= 13; num++) {
@@ -766,12 +772,12 @@
       const idxs = Array.from(byColor.values());
       if (idxs.length >= 3) {
         if (idxs.length === 4) {
-          candidates.push(idxs);
+          rawCandidates.push(idxs);
           for (let drop = 0; drop < 4; drop++) {
-            candidates.push(idxs.filter((_, k) => k !== drop));
+            rawCandidates.push(idxs.filter((_, k) => k !== drop));
           }
         } else {
-          candidates.push(idxs);
+          rawCandidates.push(idxs);
         }
       }
     }
@@ -792,26 +798,45 @@
       for (let start = 1; start <= 12; start++) {
         for (let end = start + 2; end <= Math.min(14, start + 7); end++) {
           const runIdxs = [];
-          const usedSet = new Set();
+          let usedLocalMask = 0;
           let ok = true;
           for (let p = start; p <= end; p++) {
             const list = byPos.get(p);
-            const pick = list ? list.find(idx => !usedSet.has(idx)) : undefined;
+            const pick = list ? list.find(idx => (usedLocalMask & (1 << idx)) === 0) : undefined;
             if (pick === undefined) {
               ok = false;
               break;
             }
-            usedSet.add(pick);
+            usedLocalMask |= (1 << pick);
             runIdxs.push(pick);
           }
-          if (ok) candidates.push(runIdxs);
+          if (ok) rawCandidates.push(runIdxs);
         }
       }
     }
 
-    // Sort larger melds first
-    candidates.sort((a, b) => b.length - a.length);
+    if (rawCandidates.length === 0) return [];
 
+    // Precompute bitmasks, deduplicate identical index masks, and sort larger melds first
+    const seenMasks = new Set();
+    const candidates = [];
+    for (const idxs of rawCandidates) {
+      let mask = 0;
+      for (let k = 0; k < idxs.length; k++) mask |= (1 << idxs[k]);
+      if (!seenMasks.has(mask)) {
+        seenMasks.add(mask);
+        candidates.push({ idxs, mask, len: idxs.length });
+      }
+    }
+    candidates.sort((a, b) => b.len - a.len);
+
+    // Precompute suffix union masks for O(1) admissible branch-and-bound pruning
+    const suffixMasks = new Int32Array(candidates.length + 1);
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      suffixMasks[i] = suffixMasks[i + 1] | candidates[i].mask;
+    }
+
+    const maxAchievable = popcount32(suffixMasks[0]);
     let bestCoverCount = 0;
     let bestPick = [];
 
@@ -820,30 +845,22 @@
         bestCoverCount = coveredCount;
         bestPick = currentPick.slice();
       }
-      if (cIdx >= candidates.length || bestCoverCount >= n) return;
+      if (cIdx >= candidates.length || bestCoverCount >= maxAchievable) return;
 
-      // Upper bound pruning
-      if (coveredCount + (n - coveredCount) <= bestCoverCount && currentPick.length > 0) {
-        // continue checking if we can beat bestCoverCount
-      }
+      // Exact O(1) bitmask upper-bound pruning
+      const remainingPossible = popcount32(suffixMasks[cIdx] & ~usedMask);
+      if (coveredCount + remainingPossible <= bestCoverCount) return;
 
       for (let i = cIdx; i < candidates.length; i++) {
         const cand = candidates[i];
-        let mask = 0;
-        let conflict = false;
-        for (const idx of cand) {
-          if (usedMask & (1 << idx)) {
-            conflict = true;
-            break;
-          }
-          mask |= (1 << idx);
-        }
-        if (!conflict) {
-          currentPick.push(cand);
-          search(i + 1, usedMask | mask, currentPick, coveredCount + cand.length);
-          currentPick.pop();
-          if (bestCoverCount >= n - 1) return;
-        }
+        if ((usedMask & cand.mask) !== 0) continue;
+
+        if (coveredCount + popcount32(suffixMasks[i] & ~usedMask) <= bestCoverCount) break;
+
+        currentPick.push(cand.idxs);
+        search(i + 1, usedMask | cand.mask, currentPick, coveredCount + cand.len);
+        currentPick.pop();
+        if (bestCoverCount >= maxAchievable) return;
       }
     }
 
@@ -1004,6 +1021,7 @@
   global.OkeyEngine = {
     COLORS,
     COLOR_NAMES_TR,
+    shuffle,
     createFullDeck,
     computeOkeyFromGosterge,
     isRealOkey,

@@ -83,8 +83,35 @@
     return Math.max(0, Math.min(1, settings.master * settings.sfx * (mult || 1)));
   }
 
+  const SFX_POOL_SIZE = 4;
+  const sfxPools = {};
+
+  function acquirePooledAudio(key, src) {
+    let pool = sfxPools[key];
+    if (!pool) {
+      pool = [];
+      sfxPools[key] = pool;
+    }
+    for (let i = 0; i < pool.length; i++) {
+      if (pool[i].el.paused || pool[i].el.ended) {
+        return pool[i];
+      }
+    }
+    if (pool.length < SFX_POOL_SIZE) {
+      const el = new global.Audio(src);
+      el.preload = 'auto';
+      const entry = { el, stopTimer: null };
+      pool.push(entry);
+      return entry;
+    }
+    // Steal oldest voice cleanly
+    const oldest = pool.shift();
+    pool.push(oldest);
+    return oldest;
+  }
+
   /**
-   * Plays a real recorded .ogg sample from assets/sfx/ with optional pitch & maxDurationMs trim.
+   * Plays a real recorded audio sample from assets/sfx/ using a pooled voice to avoid GC & re-decode spikes.
    */
   function playSample(key, opts) {
     if (!enabled) return false;
@@ -94,23 +121,27 @@
     if (!src || typeof global.Audio === 'undefined') return false;
 
     try {
-      const a = new global.Audio(src);
+      const voice = acquirePooledAudio(key, src);
+      const a = voice.el;
+      if (voice.stopTimer) {
+        clearTimeout(voice.stopTimer);
+        voice.stopTimer = null;
+      }
+      a.pause();
       a.volume = vol;
-      if (opts && opts.rate) {
-        a.playbackRate = opts.rate;
-        a.preservesPitch = false;
-      }
-      if (opts && opts.offsetSec) {
-        a.currentTime = opts.offsetSec;
-      }
+      const rate = (opts && opts.rate) ? opts.rate : 1;
+      a.playbackRate = rate;
+      if ('preservesPitch' in a) a.preservesPitch = rate === 1;
+      a.currentTime = (opts && opts.offsetSec) ? opts.offsetSec : 0;
+
       const p = a.play();
       if (p && p.catch) p.catch(() => {});
 
       if (opts && opts.maxMs) {
-        setTimeout(() => {
+        voice.stopTimer = setTimeout(() => {
+          voice.stopTimer = null;
           try {
             a.pause();
-            a.src = '';
           } catch (_) {}
         }, opts.maxMs);
       }

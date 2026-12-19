@@ -163,7 +163,13 @@
     seatBubbles: {},
     rewardedRoundKey: null,
     rewardedMatchKey: null,
+    paidPotMatchKey: null,
     lastAnimatedActionSeq: 0,
+    calc101CacheKey: null,
+    calc101Series: null,
+    calc101Pairs: null,
+    timerIdleCleaned: false,
+    lastDisplayedTimerSec: -1,
 
     settings: {
       quickGameType: 'classic',
@@ -732,11 +738,19 @@
 
   function leaveToMainMenu() {
     clearTimeout(state.botTimer);
+    for (const k of Object.keys(state.seatBubbles)) {
+      const bub = state.seatBubbles[k];
+      if (bub && bub.timer) clearTimeout(bub.timer);
+    }
     state.net.destroy();
     state.mode = 'offline';
     state.authRound = null;
     state.turnDeadline = null;
     state.view = null;
+    state.paidPotMatchKey = null;
+    state.calc101CacheKey = null;
+    state.calc101Series = null;
+    state.calc101Pairs = null;
     state.rackSlots.fill(null);
     state.rackRoundKey = null;
     state.seatTreats = {};
@@ -901,7 +915,8 @@
       if (data.type === 'PLAYER_ACTION') {
         handleAuthoritativeAction(seat.seatIndex, data.action, data.payload);
       } else if (data.type === 'CHAT_MSG') {
-        broadcastChatMessage(seat.seatIndex, seat.name, data.text);
+        const cleanText = String(data.text || '').trim().slice(0, 120);
+        if (cleanText) broadcastChatMessage(seat.seatIndex, seat.name, cleanText);
       } else if (data.type === 'TABLE_REACTION') {
         handleHostTableReaction(seat.seatIndex, seat.name, data.rxId);
       } else if (data.type === 'TREAT_SEND') {
@@ -959,9 +974,11 @@
         applyLobbyPayload(data.lobby);
         renderLobby();
       } else if (data.type === 'GAME_VIEW') {
+        if (!data.view || typeof data.view !== 'object') return;
         const wasLobby = !dom['screen-game'].classList.contains('active');
-        if (wasLobby && data.view.potStake > 0 && data.view.roundNumber === 1) {
-          // Deduct guest pot entry on match start
+        if (data.view.potStake > 0 && data.view.roundNumber === 1 && data.view.matchKey && state.paidPotMatchKey !== data.view.matchKey) {
+          // Deduct guest pot entry once per match (including rematches!)
+          state.paidPotMatchKey = data.view.matchKey;
           addCoins(-Math.min(state.coins, data.view.potStake));
         }
         applyGameView(data.view);
@@ -1044,8 +1061,12 @@
     const initScore = state.gameType === '101' ? 0 : state.startScore;
     if (resetScores) {
       for (const s of state.seats) s.score = initScore;
+      const curMatchKey = 'm' + state.matchId;
       if (state.potStake > 0) {
-        addCoins(-Math.min(state.coins, state.potStake));
+        if (state.paidPotMatchKey !== curMatchKey) {
+          state.paidPotMatchKey = curMatchKey;
+          addCoins(-Math.min(state.coins, state.potStake));
+        }
         state.totalPot = state.potStake * state.seats.length;
       } else {
         state.totalPot = 0;
@@ -1481,6 +1502,18 @@
               return;
             }
           }
+        } else if (r.openedModes[seatIndex] === 'pairs' && others.length % 2 === 0) {
+          const pRes = E101.findBest101Pairs(others, r.okey, false);
+          if (pRes.pairs.length * 2 === others.length) {
+            const formatted = pRes.pairs.map(p => ({ kind: 'pair', points: 0, tiles: p }));
+            removeMeldsFromHandOntoTable(r, seatIndex, formatted, 'pairs', 0);
+            const dIdx = hand.findIndex(t => t.id === discardTile.id);
+            if (dIdx !== -1) hand.splice(dIdx, 1);
+            r.discards[seatIndex].push(discardTile);
+            recordFlightAction('discard', seatIndex, discardTile, seatIndex);
+            conclude101Win(seatIndex, discardTile);
+            return;
+          }
         }
 
         sendActionError(seatIndex, '101 Okey\'de bitmek için önce diğer taşlarını masaya açıp son 1 taşını atmalısın.');
@@ -1496,7 +1529,7 @@
       const remaining14 = hand.filter((_, idx) => idx !== tileIdx);
 
       let explicitSlots = null;
-      if (payload && Array.isArray(payload.rackSlotIds) && payload.rackSlotIds.length === 30) {
+      if (payload && Array.isArray(payload.rackSlotIds) && payload.rackSlotIds.length >= 30) {
         const byId = new Map(hand.map(t => [t.id, t]));
         explicitSlots = payload.rackSlotIds.map(id => (id ? byId.get(id) || null : null));
       }
@@ -1526,6 +1559,9 @@
       const deltas = new Array(numPlayers).fill(0);
       let someoneZero = false;
       const winTeam = seatIndex % 2;
+      const loseTeamDeclaredCifte = state.isPaired
+        ? r.declaredCifte.some((val, idx) => (idx % 2 !== winTeam) && val)
+        : false;
 
       for (let i = 0; i < numPlayers; i++) {
         if (state.isPaired) {
@@ -1533,7 +1569,9 @@
         } else if (i === seatIndex) {
           continue;
         }
-        const mult = r.declaredCifte[i] ? 2 : 1;
+        const mult = state.isPaired
+          ? (loseTeamDeclaredCifte ? 2 : 1)
+          : (r.declaredCifte[i] ? 2 : 1);
         const loss = check.penaltyPoints * mult;
         deltas[i] = -loss;
         state.seats[i].score -= loss;
@@ -1653,13 +1691,24 @@
   function tickTurnTimer() {
     const v = state.view;
     const frame = dom['rack-actions-frame'];
+    const seatEls = [dom['seat-top'], dom['seat-left'], dom['seat-right']];
 
     if (!v || !v.turnSeconds || v.winnerIndex !== null || v.isDraw) {
-      if (dom['turn-timer-pill']) dom['turn-timer-pill'].classList.add('hidden');
-      if (frame) frame.classList.remove('timer-ring-on');
-      document.querySelectorAll('.seat-timer-track').forEach(el => el.remove());
+      if (!state.timerIdleCleaned) {
+        state.timerIdleCleaned = true;
+        state.lastDisplayedTimerSec = -1;
+        if (dom['turn-timer-pill']) dom['turn-timer-pill'].classList.add('hidden');
+        if (frame) frame.classList.remove('timer-ring-on');
+        for (let i = 0; i < seatEls.length; i++) {
+          const el = seatEls[i];
+          const tr = el ? el.querySelector('.seat-timer-track') : null;
+          if (tr) tr.remove();
+        }
+      }
       return;
     }
+
+    state.timerIdleCleaned = false;
 
     let remMs = 0;
     if (state.mode !== 'guest' && state.turnDeadline) {
@@ -1687,8 +1736,11 @@
     }
 
     dom['turn-timer-pill'].classList.remove('hidden');
-    dom['turn-timer-pill'].textContent = `⏱ ${sec}s`;
-    dom['turn-timer-pill'].classList.toggle('urgent', sec <= 6);
+    if (sec !== state.lastDisplayedTimerSec) {
+      state.lastDisplayedTimerSec = sec;
+      dom['turn-timer-pill'].textContent = `⏱ ${sec}s`;
+      dom['turn-timer-pill'].classList.toggle('urgent', sec <= 6);
+    }
 
     const isMyTurn = v.turnIndex === v.mySeatIndex;
     if (frame) {
@@ -1700,8 +1752,10 @@
       }
     }
 
-    // Update opponent seat bottom timer bar when it's an opponent's turn
-    document.querySelectorAll('.table-seat').forEach(seatEl => {
+    // Update opponent seat bottom timer bar using cached seat elements
+    for (let i = 0; i < seatEls.length; i++) {
+      const seatEl = seatEls[i];
+      if (!seatEl) continue;
       const sIdx = Number(seatEl.dataset.seatIndex);
       let track = seatEl.querySelector('.seat-timer-track');
       if (!isMyTurn && sIdx === v.turnIndex && !seatEl.classList.contains('hidden')) {
@@ -1717,7 +1771,7 @@
       } else if (track) {
         track.remove();
       }
-    });
+    }
 
     if (isMyTurn && sec <= 4 && sec > 0 && sec !== state.lastTickSec) {
       state.lastTickSec = sec;
@@ -2286,8 +2340,14 @@
       const myMode = v.openedModes ? v.openedModes[myIdx] : null;
       const reqPts = v.minSeriesOpen || 101;
       const reqPairs = v.minPairsOpen || 5;
-      const sCalc = E101.findBest101SeriesMelds(v.myHand, v.okey, true);
-      const pCalc = E101.findBest101Pairs(v.myHand, v.okey, true);
+      const handSig = v.okey.color + v.okey.number + ':' + v.myHand.map(t => t.id).join(',');
+      if (state.calc101CacheKey !== handSig) {
+        state.calc101CacheKey = handSig;
+        state.calc101Series = E101.findBest101SeriesMelds(v.myHand, v.okey, true);
+        state.calc101Pairs = E101.findBest101Pairs(v.myHand, v.okey, true);
+      }
+      const sCalc = state.calc101Series;
+      const pCalc = state.calc101Pairs;
 
       dom['badge-101-calc'].classList.remove('hidden');
       if (!myMode) {
@@ -2951,6 +3011,9 @@
     if (isSystemLine) row.innerHTML = `<span style="color:#fde68a">${escapeHtml(text)}</span>`;
     else row.innerHTML = `<strong>${escapeHtml(sender)}:</strong> ${escapeHtml(text)}`;
     box.appendChild(row);
+    while (box.children.length > 80) {
+      box.removeChild(box.firstElementChild);
+    }
     scrollChatToBottom();
 
     if (dom['chat-panel'].classList.contains('hidden')) {
@@ -3061,7 +3124,7 @@
   function handleHostTreatSend(fromSeat, fromName, treatId, targets) {
     const item = TREATS.find(t => t.id === treatId);
     if (!item || !Array.isArray(targets) || targets.length === 0) return;
-    const validTargets = targets.filter(idx => idx >= 0 && idx < state.seats.length);
+    const validTargets = Array.from(new Set(targets)).filter(idx => Number.isInteger(idx) && idx >= 0 && idx < state.seats.length);
     if (validTargets.length === 0) return;
 
     const entries = validTargets.map(toSeat => ({
@@ -3611,6 +3674,10 @@
       state.ownedItems = new Set(loadOwnedItems());
       state.equipped = loadEquippedItems();
       state.profile = Prog.loadProfile();
+      try {
+        const importedVols = JSON.parse(localStorage.getItem('okey_volumes_v2') || '{}');
+        if (importedVols && typeof importedVols === 'object') AudioFX.updateAudioSettings(importedVols);
+      } catch (_) {}
       dom['input-nickname'].value = state.nickname;
       updateHomeTitlePreview();
       renderCoinBalance();

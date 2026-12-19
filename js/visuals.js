@@ -14,7 +14,8 @@
    * - Foods: actual semicircular bite cutouts chomp into the illustration step-by-step (or seeds deplete on plate).
    */
   function renderConsumableSVG(treatId, remaining, total) {
-    const uid = 'm' + (svgMaskSeq++);
+    svgMaskSeq = (svgMaskSeq % 100000) + 1;
+    const uid = 'm' + svgMaskSeq;
     const ratio = Math.max(0, Math.min(1, remaining / Math.max(1, total)));
     const bitesTaken = Math.max(0, total - remaining);
 
